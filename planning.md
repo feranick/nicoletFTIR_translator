@@ -57,8 +57,8 @@ instrument's owner: Q5).
 | Q1 | Which software, at which version | **answered** (1.0): OMNIC 9.13.1256 with Macros\Basic; Paradigm and its SDK do not apply |
 | Q2 | Paradigm SDK licence | does not apply |
 | Q3 | **Answered for reading (P1.3, 2026-12-11): yes.** Was: does OMNIC itself answer DDE (service `OMNIC`, topic `Spectra`) without Macros\Pro?** The DDE server is documented as OMNIC's own (Word and Excel macros use it); Macros\Pro is a Visual Basic library on top of it, so the utility's "cannot find Macros\Pro" may be that utility's own need. If it answers: which parameters read back after a set, and what `StopCollect` stops | P1.3, P1.4; the Macros\Basic and DDE documents |
-| Q4 | OMNIC's session and rights: the bridge must run in OMNIC's desktop session (DDE and window messages do not cross sessions), and at OMNIC's integrity level or above (Windows' UIPI blocks most messages from a lower-integrity sender to an elevated window) | P1.1, P1.2; P1.6 (`post` result) |
-| Q5 | The accessory (ATR: which crystal; transmission), the detector, the usual parameters (resolution, scans, range, format), and what users may change | the instrument's owner |
+| Q4 | **Answered (2026-12-11): the bridge runs in OMNIC's desktop session (P1.2); UAC off, so no elevation question (1.3.1).** Was: OMNIC's session and rights: the bridge must run in OMNIC's desktop session (DDE and window messages do not cross sessions), and at OMNIC's integrity level or above (Windows' UIPI blocks most messages from a lower-integrity sender to an elevated window) | P1.1, P1.2; P1.6 (`post` result) |
+| Q5 | **In part (2026-12-11): iD7 ATR, diamond, `iD7_ATR_Diamond KBr iS5.exp` (1.3.1).** The accessory (ATR: which crystal; transmission), the detector, the usual parameters (resolution, scans, range, format), and what users may change | the instrument's owner |
 | Q6 | The `.spa` a collection leaves: where, its name, what its header holds (to report what was really collected) | P1.7, then the file |
 | Q7 | Can ftirt write a macro file (text, or a format it can produce), and does the menu item run a file replaced while OMNIC stays open? | P1.8 (`macfile`); the co-developer's swap test |
 | Q8 | How does the bridge see a collection end and a macro end: the `.spa` written, a file the macro writes last, OMNIC's dialogs closing, the Collect menu's grey state (MFC refreshes it only when the menu opens, so it may be old when read from outside) | P1.7, with `menus` during a collection |
@@ -74,7 +74,7 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | Round | What | Passed when |
 |---|---|---|
 | P1.1 | `session`: the Thermo software installed (versions, folders) and running, its session, pywin32 | OMNIC and Macros\Basic versions named; OMNIC's session known |
-| P1.2 | `session` over SSH | it names the session a chat over SSH runs in, against OMNIC's |
+| P1.2 **passed** | `session` (or `dde_check.ps1`) over SSH | it names the session a chat over SSH runs in, against OMNIC's |
 | P1.3 **passed** | `tools/dde_check.ps1` (PowerShell, nothing to install; or `dde-read`): the DDE servers of OMNIC's session, OMNIC's `System` topic, the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
 | P1.4 **passed** | `dde_check.ps1 -Item "Collect NumScans" -Value 8` (or `dde-set`) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
 | P1.5 | `menus`: OMNIC's windows and menu bar, every item's command id and state | the macro's item is listed with its id; Collect's items are named |
@@ -105,11 +105,57 @@ topic: `NO_CONV_ESTABLISHED`). Requests on `OMNIC | Spectra`, OMNIC idle:
 To check against Experiment Setup (Q5). Pasted, the script ran line by line (its `else` on a line of its own failed,
 harmlessly); from 2026.12.11.5 it is run as a file, and `-Item -Value` does P1.4.
 
-**P1.3 again and P1.4, 2026-12-11 12:43, `dde_check.ps1` (2026.12.11.5) run as a file** from a non-administrator
-PowerShell in `C:\Users\ferralis`, session 8: the same servers and values as above. P1.4 on `Collect NumScans`: `32`
+**P1.3 again and P1.4, 2026-12-11 12:43, `dde_check.ps1` (2026.12.11.5) run as a file** from a PowerShell in `C:\Users\ferralis`, session 8: the same servers and values as above. P1.4 on `Collect NumScans`: `32`
 read, `8` poked (`ok`), read back `8`, `32` poked back (`ok`), read back `32`: **read-back and put-back exact**, so
-settings set by DDE are read back by DDE (Experiment Setup to look at as well). The poke from a non-elevated
-PowerShell reached OMNIC: OMNIC runs at the same level (Q4: no elevation needed for the bridge).
+settings set by DDE are read back by DDE (Experiment Setup to look at as well). (Recorded first as non-elevated: not so, inferred from the prompt's folder only.) Nicola, 13:35: the
+script works on the PC from an administrator PowerShell. Whether it also works from a non-administrator one, and
+whether OMNIC is started as administrator, is still open (Q4: the bridge must run at OMNIC's level or above).
+
+**P1.2, 2026-12-11 13:33, `dde_check.ps1` over SSH** (the 2026.12.11.5 copy, so `-Collect` was ignored and it read
+only): this PowerShell in **session 0**, `omnic32.exe` (pid 15996, OMNIC restarted since 12:43) in session 8, its
+window title not visible from session 0; no DDE server at all in session 0, every request `NO_CONV_ESTABLISHED`.
+**DDE does not cross sessions: the bridge runs in OMNIC's desktop session** (Q4, 1.4), started at logon as dsxt's;
+the MCP server and the runner, over SSH too, talk to the bridge. From 2026.12.11.7 `dde_check.ps1` says so and stops
+when OMNIC is in another session, and refuses parameters it does not know (`[CmdletBinding()]`). Again at 13:34 with the
+2026.12.11.6 copy (`-Collect`): `MenuStatus` not reachable, so nothing sent (the idle check held).
+
+From SSH, `tools/dde_desktop.ps1` runs `dde_check.ps1` in OMNIC's desktop session: a one-off Task Scheduler task
+with an Interactive logon for the same account (it runs in the session where that account is logged on), its output
+streamed back to the SSH shell, the task removed at the end; `-Yes` is the go-ahead, since no one can type at the
+task's window. If it works, it is also how the bridge starts (at logon) and how it can be restarted from SSH.
+
+**Elevation and session, 2026-12-11 13:38** (`whoami /groups`, the PowerShell on OMNIC's desktop): High Mandatory
+Level (elevated), in BUILTIN\Administrators; session 8 is a **Remote Desktop session** (REMOTE INTERACTIVE LOGON):
+OMNIC lives in that RDP session (a disconnect keeps it, a log-off ends it). A non-elevated PowerShell could not be
+opened: **UAC is off on this PC** (`EnableLUA` 0, 13:39), so everything this account starts runs elevated, OMNIC and
+the bridge alike: they are always at the same level, and the bridge's logon task needs no "highest privileges".
+**Q4 answered.**
+
+**P1.10, first try, 2026-12-11 13:35**, on OMNIC's desktop: OMNIC idle (`MenuStatus CollectSample` Enabled);
+`[CollectSample "ftirt P1.10" Auto Polling]` **refused at once** (`NOTPROCESSED`, 0.01 s), `Result Current` = `Error`,
+nothing collected. The form follows the DDE manual (a title, Auto, Polling, all optional), so the refusal is OMNIC's
+state or settings, or the form: to find with variants (no title; no Polling; no Auto) and with Experiment Setup's
+*Preview data collection* and background handling (`AfterTime`) looked at.
+
+**OMNIC at 13:40** (Nicola's screenshot): experiment **"iD7 ATR - Diamond"** (`iD7_ATR_Diamond KBr iS5.exp`): the
+iD7 ATR accessory with a diamond crystal, KBr beamsplitter (Q5, in part). A background collected by hand at
+13:28:33 shows a normal diamond-ATR single beam (diamond's band about 1900-2300 cm-1, CO2 near 2350, water vapour),
+4000 to about 400 cm-1. P1.3 and P1.4 had read `default.exp` (Transmission), before OMNIC was restarted: this
+experiment's Collect values are to read again.
+
+**P1.3 with the iD7 experiment, 2026-12-11 13:41** (desktop, session 8, OMNIC pid 15996): NumScans `32`, Resolution
+`1.000000`, FinalFormat **`Absorbance`**, BackgroundHandling `AfterTime`, NumDataPts `25926`, MenuStatus
+CollectSample `Enabled`. To compare with Expt Set's Collect tab: whether `Collect Resolution` is in cm-1 (25926 points
+for 4000-400 cm-1 is many even at 1 cm-1), and the preview and background-handling settings.
+
+**Expt Set's Collect tab, 13:43** (`c:\my documents\omnic\param\iD7_ATR_Diamond KBr iS5.exp`, title "iD7 ATR -
+Diamond"): 32 scans; resolution **1** (data spacing 0.121 cm-1: `Collect Resolution` is in cm-1); Absorbance;
+correction None; automatic atmospheric suppression off; **Preview data collection on**; transmittance during preview
+off; fixed Y limits off; save automatically off, **save interferograms on** (autosave base
+`c:\my documents\omnic\autosave\0001.spa`); background **after 120 minutes** (64 background scans off). OMNIC's own
+estimate: **1 min 32 s per collection** at these settings (the first timing for ftirt's estimates). DDE's reads match
+the dialog. The background (13:28) was valid at P1.10's try (13:35), so Preview is the first suspect for the
+refusal; next, the same command with Preview off (unticked, OK, not saved).
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

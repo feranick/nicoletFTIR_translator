@@ -13,11 +13,14 @@
 #       collection ends (or -Watch seconds); with -StopAfter, [StopCollect] is sent that many seconds in.
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Export C:\Users\<you>\ftir_probe\p1_11.csv
 #       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
-#   -Exec "<command>": any other OMNIC DDE command, after you type `go` (careful with quotes inside it).
+#   -Exec "<command>": any other OMNIC DDE command, after you type `go`; a CollectSample or CollectBackground is
+#       watched as with -Collect. Through -File, double quotes inside it are lost: use titles without spaces.
+#   -Yes: no typed `set` / `go` (the command line is the go-ahead); dde_desktop.ps1 uses it from SSH.
+[CmdletBinding()]
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
                            "Collect NumDataPts", "MenuStatus CollectSample"),
       [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
-      [double]$Watch = 180, [double]$StopAfter = 0)
+      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes)
 
 if (-not ("OmnicDde" -as [type])) {
 Add-Type -TypeDefinition @'
@@ -130,6 +133,10 @@ $me = Get-Process -Id $PID
 "This PowerShell: session $($me.SessionId), $([IntPtr]::Size * 8)-bit, $((Get-Date).ToString('s'))"
 $om = Get-Process omnic32 -ErrorAction SilentlyContinue
 if ($om) { $om | ForEach-Object { "OMNIC: omnic32.exe pid $($_.Id), session $($_.SessionId), $($_.MainWindowTitle)" } } else { "OMNIC: omnic32.exe is not running in any session this account can see" }
+if ($om -and -not ($om | Where-Object { $_.SessionId -eq $me.SessionId })) {
+    "OMNIC runs in session $(($om | ForEach-Object { $_.SessionId }) -join ', '), this PowerShell in session $($me.SessionId) (over SSH?): DDE does not cross sessions. Run it in a PowerShell window on OMNIC's desktop."
+    [OmnicDde]::Done(); return
+}
 
 function Get-Omnic([string]$i) { [OmnicDde]::Request("OMNIC", "Spectra", $i) }
 
@@ -140,11 +147,11 @@ if ($Collect -or $Export -or $Exec) {
     $idle = Get-Omnic "MenuStatus CollectSample"
     ""; "  MenuStatus CollectSample before: $idle"
     if ($idle -ne "= 'Enabled'") { "OMNIC is not idle (or does not answer): nothing sent"; [OmnicDde]::Done(); return }
-    if ((Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
+    if (-not $Yes -and (Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
     $t0 = Get-Date
     "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
     "  Result Current: " + (Get-Omnic "Result Current")
-    if ($Collect) {
+    if ($Collect -or $cmd -match 'Collect(Sample|Background)') {
         $last = ""; $busy = $false; $stopped = $false
         while (((Get-Date) - $t0).TotalSeconds -lt $Watch) {
             $el = ((Get-Date) - $t0).TotalSeconds
@@ -168,7 +175,7 @@ if ($Collect -or $Export -or $Exec) {
     ""; "  $Item before: $before"
     if (-not $before.StartsWith("= '")) { [OmnicDde]::Done(); return }
     $first = $before.Substring(3, $before.Length - 4)
-    if ((Read-Host "It will be set to '$Value', read back and put back to '$first'. Type set to go on") -ne "set") {
+    if (-not $Yes -and (Read-Host "It will be set to '$Value', read back and put back to '$first'. Type set to go on") -ne "set") {
         "not set"; [OmnicDde]::Done(); return
     }
     "  set '$Value': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $Value)

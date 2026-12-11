@@ -361,7 +361,7 @@ Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
 |---|---|---|---|---|
 | `background` | collect a background; it replaces OMNIC's current one | `scans` (count), `resolution` (cm-1), `title` | **yes**: "is the crystal clean and empty?" | users (default kinds) |
 | `spectrum` | collect a sample spectrum, read back from the `.spa` OMNIC exports | `title`, `scans`, `resolution` (cm-1), `format` (`absorbance` or `transmittance`) | **yes**: "is the sample on the crystal, the pressure arm down?" | users (default kinds) |
-| alignment, laser calibration, diagnostics, bench settings | **admin only** (Nicola: ftirt should do or help with them for the admin) | to design once their DDE commands are probed (`AutoTune` is in the DDE manual; the Bench group's parameters; the rest to find) | yes | the instrument's admin, never a facility user (labt's `kind_errors` hook refuses them to users whatever the policy) |
+| alignment, laser calibration, diagnostics, bench settings | **admin only** (Nicola: ftirt should do or help with them for the admin) | built 2026.12.11.43 as `diagnostics`, `alignment`, `bench` (section 2.3); laser verification still to probe | yes | the instrument's admin, never a facility user (labt's `kind_errors` hook refuses them to users whatever the policy) |
 
 - **The go-ahead is asked before every collection**, not once per request: one sample on the crystal at a time, so a
   request with two samples needs a person between them (my reading of Nicola's "yes"; once per request is a small
@@ -467,6 +467,62 @@ background 13:30:44). Not run on Windows yet: `dde.py` is the C# of `dde_check.p
 find), what a stopped collection leaves, the admin's kinds (alignment, laser calibration, diagnostics, bench:
 their DDE commands to probe), the bridge (2.1). `.github/workflows/release.yml`'s client title and keywords are a
 person's edit (GUIDE.md, pitfalls).
+
+### 2.3 The admin's kinds (built 2026.12.11.43, on the simulator)
+
+Nicola (15:41): ftirt should do or help with alignment, laser calibration, diagnostics and bench settings, for the
+admin. Built as three kinds, never a facility user's (`facility._kind_errors`: refused whatever the policy lists;
+`study_format` hides them from a user); in single mode (the PC's own account, its SSH entry) and for an admin they
+are offered:
+
+| Kind | What it does | Go-ahead | From |
+|---|---|---|---|
+| `diagnostics` | read only: OMNIC (reachable, busy, dialogs, settings), the Bench group (gain, velocity, aperture, source, beamsplitter, detector, beam path, ADC, cutoffs; an item OMNIC refuses is listed, not a failure), and the background check's reference: its interferogram (key 102) max, min, peak to peak, centerburst point, age, against OMNIC's acceptable range for gain 1 (the profile's `diagnostics.signal_range`, 1.0-9.8 from the Bench tab at 16:57) | no | 15:41 (Bench items), 16:06-16:24 (key 102: 1.00 clean, 0.91 film on), 16:57 (the Bench tab: Max 0.97, "Outside acceptable range: 1.0 - 9.8 (Gain:1)") |
+| `alignment` | NumScans 1, `[AutoTune Polling]`, Result Current's stages into the request's stage as they change, idle at the end; "complete" or the request fails; NumScans put back by the request's restore | yes (nothing on the crystal, the arm up, the sample area closed) | 15:45-15:49 (228 s) |
+| `bench` | Bench Gain and/or Velocity, each from the profile's `bench.gains` / `bench.velocities`, poked and read back; kept (the admin's choice) until OMNIC restarts and opens default.exp again | no (nothing moves) | 15:41 (values), 16:57 (the Bench tab: Gain and Optical velocity have dropdowns; Aperture has none) |
+
+**To check at the instrument (TESTING.md phase 6):** the Bench item names (`Bench Gain`, `Bench Velocity`, ...: the
+15:41 read used the group name and these); the lists against the Bench tab's dropdowns (gains 1, 2, 4, 8; velocities
+0.1581 ... 1.8988 are OMNIC's usual ones, not yet seen on this iS5); whether `[StopCollect]` stops AutoTune (ftirt
+sends it on STOP and reports what Result Current says); the signal verdict against the Bench tab's Max.
+**Laser verification is not a kind:** `LaserAdjustment` answers Enabled in MenuStatus, but what it opens (a dialog,
+a standard in the beam?) is not known; a probe with a person at the PC first (TESTING.md F5). The Diagnostic tab
+(16:57) also shows *Reset Bench* (no DDE command: `ResetBench` refused), *Verify Smart Accessory*, and "Last
+verified: Nov 23, 2026" for the laser (where OMNIC keeps that date: to find, then `diagnostics` can report it).
+Also seen at 16:57: the bench is in `Default - Transmission` (Accessory None) while the iD7 ATR is on, so OMNIC's
+range is the transmission one; the iD7 experiment (`iD7_ATR_Diamond KBr iS5.exp`) may set another gain or range.
+
+### 2.4 The installer and the facility (step 9; 2026.12.11.43)
+
+**The installer** (`installer/`, dsxt's model): `ftirt-setup-<version>.exe`, per machine in `C:\Program Files\ftirt`
+with its own Python (python.org's embeddable 3.14), every package as Windows wheels (numpy, mcp, labt and theirs,
+pywin32 for mcp), Tk copied from a full Python of the same version (labt's session window). `ftirt` and `ftirt-mcp`
+on the machine's PATH; the Start menu for every account: ftirt bridge, ftirt session, ftirt PowerShell, the guides,
+Connect from another computer; the admin page and Uninstall for administrators only. Sections, my choices marked:
+- **the bridge at every log-in, on by default** (dsxt's session at log-in is off): OMNIC's DDE answers only in its
+  desktop session, and without the bridge nothing reaches it over SSH or from a session; a Startup shortcut for every
+  account (`pythonw -m ftir_translator.cli bridge`), a second bridge ending by itself while one serves;
+- the firewall rule for 8913 (on, as dsxt's);
+- **"Make this a facility PC (ftirt admin init)", off by default**: an admin's choice, once; kept when the folder
+  exists;
+- the last page offers to start the bridge now.
+Before replacing files it ends ftirt's processes (`ftirt-end.ps1`: `python\ftirt-exit` first, which the bridge,
+the MCP server and a runner watch through labt's Lifecycle; a running request gets STOP and 60 s to put OMNIC back;
+then the installation's own Pythons), and an ftirt started meanwhile ends at once (`ftirt-installing`, checked on
+importing the package). `winsetup install`: imports, the MCP server, Tk, OMNIC's path, precompiling, PATH, and
+`connect.txt` with `ftirt-mcp` on the PATH and the PC's full name (as dsxt's entry). Built and compiled here
+(cloud, 18.4 MB, without the real Python and Tk: python.org is not reachable from it); the release workflow's
+`installer` job builds it on Windows with Tk, installs it silently, runs the simulator (the bridge, a status, the
+examples with their go-aheads from the command line), updates it over a running bridge, uninstalls it, and attaches
+it to the release (`installer/release.yml`, copied into `.github/workflows` by a person: GUIDE.md section 9).
+
+**The facility:** `ftirt session` now hosts the bridge when none serves (as dsxt's session hosts its own): a user who
+starts a session at the PC has the bridge in their own desktop, where their OMNIC runs; it ends with the session,
+after a running request has put OMNIC back (labt's `end_when_free`). After `ftirt admin init` the bridge's folder is
+`C:\ProgramData\ftirt\live\bridge` and the background reference `live\background_reference.spa` (shared: one
+instrument); a bridge started before must be restarted. One limit seen in the design, not yet at the PC: two
+accounts logged in at once (fast user switching), the first one's bridge serves, in its own desktop and its own
+OMNIC; the session window shows whose bridge serves ("another (pid ...)").
 
 ## 3. Phases at the instrument
 
@@ -602,7 +658,7 @@ next, from that chat.
   refused, "This command cannot be used with the current number of selected spectra": OMNIC had made an empty
   Window2 active; Window1 held every spectrum and every background ftirt had displayed today, the stopped partial
   selected. The spectrum itself was not found. **Cause:** a spectrum collected over DDE goes to OMNIC's invisible
-  window (InvisibleDDEWindow, Macros\\Pro guide); `[Display]` moves it into the active window, selected (VT-IR
+  window (InvisibleDDEWindow, Macros\Pro guide); `[Display]` moves it into the active window, selected (VT-IR
   Wizard, another OMNIC DDE tool, sends `[Display]` before each `[Export]`). ftirt had relied on OMNIC's selection.
   `[Display]` probed 17:34: accepted (`ok`); it had nothing to move by then, and `[Export]` wrote the selected
   partial (title "PET film STOP test"; the header says 32 scans: the scans asked, not done; the history says

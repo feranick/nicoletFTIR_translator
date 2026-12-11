@@ -5,17 +5,26 @@ A request is {name: study}; each study has a `kind`:
   spectrum     a sample spectrum, read back from the .spa OMNIC exports (the sample on the crystal)
 Both need a person's go-ahead, asked before each collection: one sample on the crystal at a time. Unset keys take
 the profile's defaults (resolution 1 cm-1, 32 scans, absorbance). Every error says the fix.
+
+The admin's kinds (Nicola, 2026-12-11: alignment, laser calibration, diagnostics and bench settings, for the admin
+only; never a facility user's, whatever the policy says: facility.kind_errors):
+  diagnostics  read only: OMNIC, the Bench group, the reference background's interferogram against OMNIC's range
+  alignment    OMNIC's AutoTune (about 4 min), after a person's go-ahead (nothing on the crystal)
+  bench        Bench Gain and/or Velocity, each one of the profile's lists, read back; kept until OMNIC restarts
+Laser verification is not a kind yet: its DDE command is not known (planning.md 2.3).
 """
 from __future__ import annotations
 
 import re
 
-KINDS = ("background", "spectrum")
+ADMIN_KINDS = ("diagnostics", "alignment", "bench")
+KINDS = ("background", "spectrum") + ADMIN_KINDS
 DEFAULT_KINDS = ("background", "spectrum")      # what a facility user may run until an admin allows otherwise
-GO_AHEAD_KINDS = ("background", "spectrum")     # a person allows each, at the PC (or in the chat if allowed)
+GO_AHEAD_KINDS = ("background", "spectrum", "alignment")    # a person allows each, at the PC (or in the chat)
 FORMATS = ("absorbance", "transmittance")
 KEYS = {"background": ("kind", "scans", "resolution", "title"),
-        "spectrum": ("kind", "scans", "resolution", "title", "format")}
+        "spectrum": ("kind", "scans", "resolution", "title", "format"),
+        "diagnostics": ("kind",), "alignment": ("kind",), "bench": ("kind", "gain", "velocity")}
 # a title goes inside a DDE command ([CollectSample "<title>" ...]): nothing that could end or add a command
 TITLE = re.compile(r'[^"\[\];\x00-\x1f]{1,100}')
 TIMING = {"s_per_scan_at_1": 2.875, "overhead_s": 5.0}         # OMNIC's 1:32 for 32 scans at 1 cm-1, +5 s (P1.10)
@@ -35,6 +44,23 @@ FORMAT = {
             "format": "absorbance or transmittance (default absorbance)",
             "go_ahead": "yes: a person confirms the sample is on the crystal, the pressure arm down",
             "example": {"kind": "spectrum", "title": "PET film", "scans": 32}},
+        "diagnostics": {
+            "admin": "the instrument admin's only",
+            "what": "read only: OMNIC's state, the bench (gain, velocity, aperture, source, beamsplitter, detector), "
+                    "and the last clean background's interferogram: its peak against OMNIC's acceptable range",
+            "go_ahead": "no: nothing changes",
+            "example": {"kind": "diagnostics"}},
+        "alignment": {
+            "admin": "the instrument admin's only",
+            "what": "OMNIC's automatic alignment (AutoTune), about 4 minutes; its stages reported as it goes",
+            "go_ahead": "yes: a person confirms nothing is on the crystal and the sample area is closed",
+            "example": {"kind": "alignment"}},
+        "bench": {
+            "admin": "the instrument admin's only",
+            "gain": "one of the profile's bench.gains (OMNIC's Gain list)",
+            "velocity": "optical velocity, one of the profile's bench.velocities (OMNIC's list)",
+            "go_ahead": "no: nothing moves; the settings stay until OMNIC is restarted (it opens default.exp again)",
+            "example": {"kind": "bench", "gain": 1}},
     },
     "conventions": ("A request is {name: study}; studies run in their order, each collection after its own go-ahead "
                     "(a person changes the sample between them). A spectrum needs a current background: start a "
@@ -62,6 +88,8 @@ def describe(kind: str | None = None, allowed_kinds=None) -> dict:
 
 def resolved(name: str, study: dict, prof: dict) -> dict:
     """The study with the profile's defaults for its unset keys."""
+    if study.get("kind") in ADMIN_KINDS:
+        return {k: v for k, v in study.items()}
     c = prof["collect"]
     out = {"kind": study["kind"], "scans": int(study.get("scans", c["scans"])),
            "resolution": float(study.get("resolution", c["resolution"]))}
@@ -76,6 +104,11 @@ def resolved(name: str, study: dict, prof: dict) -> dict:
 def estimate_s(study: dict, prof: dict | None = None) -> float:
     """A collection's time: OMNIC's per-scan time at 1 cm-1 scaled by 1/resolution (the scan's length), plus
     processing (measured at 1 cm-1 only)."""
+    k = study.get("kind")
+    if k == "alignment":
+        return float((prof or {}).get("admin", {}).get("alignment_s", 240.0))
+    if k in ADMIN_KINDS:
+        return 5.0
     t = (prof or {}).get("collect", {}).get("timing") or TIMING
     res = float(study.get("resolution") or 1.0)
     return t["overhead_s"] + int(study.get("scans") or 0) * t["s_per_scan_at_1"] / res
@@ -88,6 +121,8 @@ def check(name: str, study, prof: dict) -> list[str]:
     k = study.get("kind")
     if k not in KINDS:
         return [f"{name}: kind {k!r} is not one of {', '.join(KINDS)}"]
+    if k in ADMIN_KINDS:
+        return _admin_check(name, study, prof)
     lim, c = prof["limits"], prof["collect"]
     errors = []
     s = study.get("scans", c["scans"])
@@ -116,6 +151,25 @@ def check(name: str, study, prof: dict) -> list[str]:
     return errors
 
 
+def _admin_check(name: str, study: dict, prof: dict) -> list[str]:
+    k, errors = study["kind"], []
+    extra = set(study) - set(KEYS[k])
+    if extra:
+        errors.append(f"{name}: unknown keys {', '.join(sorted(extra))} (study_format lists each kind's)")
+    if k == "bench":
+        b = prof.get("bench", {})
+        if not any(x in study for x in ("gain", "velocity")):
+            errors.append(f"{name}: a bench study sets gain, velocity or both")
+        for key, lst in (("gain", "gains"), ("velocity", "velocities")):
+            if key in study:
+                v, allowed = study[key], [float(x) for x in b.get(lst, [])]
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or \
+                        not any(abs(float(v) - a) <= 1e-4 * max(1.0, a) for a in allowed):
+                    errors.append(f"{name}: {key} {v!r}: one of {', '.join(f'{a:g}' for a in allowed)} (the "
+                                  f"profile's bench.{lst})")
+    return errors
+
+
 def validate(studies, prof: dict) -> dict:
     """{ok, studies: {name: {ok, kind, errors, estimate_s}}, order, minutes, errors}."""
     if not isinstance(studies, dict) or not studies:
@@ -133,6 +187,9 @@ def validate(studies, prof: dict) -> dict:
 
 def question_text(name: str, study: dict, prof: dict) -> str:
     """The go-ahead's question for one collection: what the person must have done, and what ftirt will do."""
+    if study.get("kind") == "alignment":
+        return (f"ftirt will align the bench ({name}: OMNIC's AutoTune, about {estimate_s(study, prof) / 60:.0f} "
+                "min). Is nothing on the crystal, the pressure arm up and the sample area closed? Answer yes or no.")
     s = resolved(name, study, prof)
     how = f"{s['scans']} scans at {s['resolution']:g} cm-1, about {estimate_s(s, prof):.0f} s"
     if s["kind"] == "background":

@@ -6,6 +6,9 @@ A .spa starts "Spectral Data File", the title at byte 30 (256 bytes), and a tabl
       background scans (uint32 at +52)
   3   the data: float32, one per point, from the first x to the last
   27  the history: text (the collection's resolution, final format, background time, bench serial...)
+  102 the interferogram (float32), saved because OMNIC's Save interferograms is on: in an exported background, its
+      own (2026-12-11: max 1.00 in clean backgrounds 16:06-16:24, 0.91 with the film on; OMNIC's Bench tab showed
+      Max 0.97 live at 16:57): `interferogram`
 A short reader of these keys rather than a library's (planning.md section 2). `write` makes such a file (the
 simulator's Export, the tests).
 """
@@ -65,9 +68,19 @@ def read(path) -> dict:
             "x": np.linspace(x0, x1, n), "y": y}
 
 
+def interferogram(path) -> np.ndarray | None:
+    """Key 102 as float32, or None when the file has none (Save interferograms off)."""
+    b = Path(path).read_bytes()
+    k = _keys(b).get(102)
+    if not k:
+        return None
+    off, size = k
+    return np.frombuffer(b[off:off + size - size % 4], dtype="<f4").astype(float)
+
+
 def write(path, title: str, x_first: float, x_last: float, y, scans: int, background_scans: int,
-          history: str) -> Path:
-    """A .spa with the three keys ftirt reads (the simulator's Export)."""
+          history: str, ifg=None) -> Path:
+    """A .spa with the keys ftirt reads (the simulator's Export); `ifg`: an interferogram (key 102)."""
     y = np.asarray(y, dtype="<f4")
     hist = history.encode("latin-1", "replace")
     head = bytearray(140)
@@ -77,6 +90,8 @@ def write(path, title: str, x_first: float, x_last: float, y, scans: int, backgr
     struct.pack_into("<I", head, 52, int(background_scans))
     start = TABLE + 16 * 4
     blocks = [(2, bytes(head)), (27, hist), (3, y.tobytes())]
+    if ifg is not None:
+        blocks.append((102, np.asarray(ifg, dtype="<f4").tobytes()))
     out = bytearray(start)
     out[:len(SIGNATURE)] = SIGNATURE
     t = title.encode("latin-1", "replace")[:255]

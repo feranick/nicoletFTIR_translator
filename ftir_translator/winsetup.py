@@ -1,21 +1,36 @@
-"""winsetup.py: what the Windows installer runs after copying the files (labt's helpers; GUIDE.md, "The installer").
+"""winsetup.py: what the Windows installer does beyond copying files (installer/ftirt.nsi calls it; dsxt's model).
 
+The installer puts a private Python (python.org's embeddable build, every dependency already in its
+Lib/site-packages, tkinter added) in <install>/python and the launchers in <install>/bin, for every account
+(C:\\Program Files\\ftirt). Then it runs, with that Python:
+
+  python -m ftir_translator.winsetup install [--path] [--compile]
+  python -m ftir_translator.winsetup uninstall
   python -m ftir_translator.winsetup check      every import the installed commands need, logged
+
+install:   every package imports, the MCP server loads, tkinter works (labt's session window); OMNIC found where
+           ftirt starts it; precompiles (--compile); adds <install>/bin to the machine's PATH (--path: every account,
+           and SSH logins); writes <install>/connect.txt: how the Claude app on another computer starts ftirt-mcp here.
+uninstall: removes the PATH entry. Each account's profile and results (~\\ftirt, ~\\ftirt_runs) and the facility
+           folder (C:\\ProgramData\\ftirt) are kept.
+Exit codes: 0 done, 1 failed, 2 done with warnings (the installer then asks to read its details).
 
 `ftirt connect` (cli.py): the Claude app's MCP entry for another computer, ftirt-mcp started here over SSH (as phnt's
 `phnt connect` and dsxt's connect.txt), with the command that checks it: printed and written to ~\\ftirt\\connect.txt.
 """
 from __future__ import annotations
 
+import argparse
 import getpass
 import json
+import os
 import socket
 import sys
 from pathlib import Path
 
 from lab_translator import winsetup as W
 
-MODULES = ["lab_translator", "ftir_translator", "mcp", "numpy"]
+MODULES = ["lab_translator", "ftir_translator", "mcp", "numpy", "cryptography", "segno", "psutil"]
 
 
 def check(log: W.Log | None = None) -> bool:
@@ -79,7 +94,8 @@ def connect_text(entry: dict, python: Path | None = None, on_path: bool = False)
             "entries already there). The account is the one that ran this: use the name you log in with over SSH\n"
             "(OpenSSH Server on, your SSH key in that account's authorized_keys; an administrator account:\n"
             "C:\\ProgramData\\ssh\\administrators_authorized_keys). The bridge must run at the PC, in the desktop\n"
-            "session where OMNIC runs (`ftirt bridge start`). Quit the Claude app completely and open it again; the\n"
+            "session where OMNIC runs (" + ("Start > ftirt > ftirt bridge, or at log-in" if on_path else
+                                            "`ftirt bridge start`") + "). Quit the Claude app completely and open it again; the\n"
             "tools appear in chats started after that.\n\n" + check + json.dumps(entry, indent=2) + "\n")
 
 
@@ -95,13 +111,83 @@ def write_connect(folder: Path, text: str, log: W.Log) -> Path | None:
         return None
 
 
+# ---------------------------------------------------------------- the installer's steps (dsxt's winsetup)
+def tk(log: W.Log) -> None:
+    try:
+        import tkinter
+        log(f"tkinter {tkinter.TkVersion}: labt's session window (pairing, the go-ahead, STOP) can open")
+    except Exception as exc:  # noqa: BLE001
+        log.warn(f"no tkinter ({exc}): ftirt session cannot open its window; go-aheads are then `ftirt confirm`")
+
+
+def omnic(log: W.Log) -> None:
+    """OMNIC where ftirt would start it (a warning when it is not there, never a failure)."""
+    try:
+        from . import instrument, profile
+        exe = instrument._omnic_exe(profile.load())
+        if exe and Path(exe).exists():
+            log(f"OMNIC: {exe} (ftirt starts it from there when a request finds it closed)")
+        else:
+            log(f"OMNIC not found ({exe or 'no path'}): set the profile's omnic.exe to start it from ftirt")
+    except Exception as exc:  # noqa: BLE001
+        log(f"OMNIC not looked for ({type(exc).__name__}: {exc})")
+
+
+def precompile(python: Path, log: W.Log) -> None:
+    import compileall
+    import re
+    site = Path(python).parent / "Lib" / "site-packages"
+    log(f"precompiling {site}")
+    compileall.compile_dir(str(site), quiet=1, rx=re.compile(r"[\\/](tests?|testing)[\\/]"), workers=0)
+
+
+def install(python: Path, bindir: Path, on_path: bool, compile_: bool, log: W.Log) -> int:
+    from . import __version__
+    log(f"ftirt {__version__}: Python {sys.version.split()[0]} at {python}")
+    if not check(log):
+        log("the installed packages do not load: the installation is incomplete")
+        return 1
+    tk(log)
+    omnic(log)
+    if compile_:
+        precompile(python, log)
+    if on_path and not W.add_to_path(bindir, machine=True, log=log) and log.warnings:
+        log("PATH: use the Start menu's 'ftirt PowerShell' meanwhile")
+    py = python.with_name("python.exe") if python.name.lower() == "pythonw.exe" else python
+    target = f"{getpass.getuser()}@{this_host()}"
+    write_connect(bindir.parent, connect_text(connect_entry(on_path, py, target), py, on_path), log)
+    return 2 if log.warnings else 0
+
+
+def uninstall(bindir: Path, log: W.Log) -> int:
+    W.remove_from_path(bindir, machine=True, log=log)
+    log("kept: each account's profile and results (~\\ftirt, ~\\ftirt_runs) and the facility folder; remove the "
+        "'ftirt' entry from the Claude app on the other computer yourself")
+    return 2 if log.warnings else 0
+
+
+ACTIONS = {"check": lambda a, python, bindir, log: 0 if check(log) else 1,
+           "install": lambda a, python, bindir, log: install(python, bindir, a.path, a.compile, log),
+           "uninstall": lambda a, python, bindir, log: uninstall(bindir, log)}
+
+
 def main(argv=None) -> int:
-    a = list(sys.argv[1:] if argv is None else argv)
-    if a[:1] == ["check"]:
-        log = W.Log()
+    ap = argparse.ArgumentParser(prog="winsetup", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("action", choices=list(ACTIONS))
+    ap.add_argument("--path", action="store_true", help="add the launchers' folder to the machine's PATH")
+    ap.add_argument("--compile", action="store_true", help="precompile the packages")
+    ap.add_argument("--python", help="the Python ftirt runs with (default: this one)")
+    ap.add_argument("--bin", help="the launchers' folder (default: <python>/../bin)")
+    a = ap.parse_args(argv)
+    python = Path(a.python or sys.executable).resolve()
+    bindir = Path(a.bin).resolve() if a.bin else python.parent.parent / "bin"
+    log = W.Log(python.parent.parent / "install.log" if a.action != "check" else None)
+    if a.action != "check" and os.name != "nt":
+        log("winsetup install/uninstall are for Windows")
+        return 1
+    if a.action == "check":
         return W.exit_code(check(log), log)
-    print(__doc__)
-    return 2
+    return ACTIONS[a.action](a, python, bindir, log)
 
 
 def connect(user: str | None = None, host: str | None = None, on_path: bool = False) -> str:

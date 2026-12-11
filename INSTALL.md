@@ -1,0 +1,147 @@
+# Installing ftirt
+
+ftirt runs on the Windows PC of the Thermo Nicolet iS5, next to OMNIC. The Claude app runs on another computer (a
+Mac) and starts ftirt's MCP server on the instrument PC over SSH
+([From another computer, over SSH](#from-another-computer-over-ssh)). OMNIC answers ftirt (its DDE interface) only
+in its own desktop session, so a small **bridge** runs there and passes on what ftirt asks from any other session (an
+SSH login, a facility user's session).
+
+## The installer (recommended)
+
+`ftirt-setup-<version>.exe` installs ftirt **for every account on the PC**. An administrator runs it. It needs no
+network: it carries its own Python with every package (numpy, the MCP SDK, labt, Tk for labt's session window).
+
+1. **Get it** from the repository's *Releases* page (built for every version tag, see
+   [Building the installer](#building-the-installer)) and copy it to the instrument PC.
+2. **The Claude app can stay open** on your other computer: the setup ends ftirt-mcp (the MCP server it started over
+   SSH), the bridge and a running request (stopped first, OMNIC's settings put back). OMNIC can stay open.
+3. **Run it** and accept Windows' administrator prompt. It is not code-signed, so SmartScreen may say *"Windows
+   protected your PC"*: *More info > Run anyway*.
+4. **Choose** (all but the last are on):
+   - *Add ftirt to every account's PATH*: `ftirt` and `ftirt-mcp` in every terminal and over SSH;
+   - *Start menu for every account*: **ftirt bridge**, **ftirt session**, **ftirt PowerShell**, the guides,
+     *Connect from another computer*; *ftirt admin page* and *Uninstall* for administrators only;
+   - *Start the bridge at log-in (every account)*: the bridge starts windowless at each log-in, in that account's
+     desktop, where OMNIC runs;
+   - *Open port 8913 for users' chats*: the facility session's port in Windows' firewall;
+   - *Make this a facility PC (ftirt admin init)*: off by default; see [A facility PC](#a-facility-pc-users-with-their-own-chats-labt).
+5. **At the end** it checks that every package loads, that the MCP server starts and that Tk works, looks for OMNIC
+   (`C:\Program Files (x86)\omnic\omnic32.exe`, where ftirt starts it when a request finds it closed), precompiles,
+   and writes `C:\Program Files\ftirt\connect.txt` (the Claude app's entry). Its log:
+   `C:\Program Files\ftirt\install.log`. The last page can start the bridge now.
+
+Then, in the account where OMNIC runs: `ftirt instrument` in *ftirt PowerShell* says whether OMNIC answers.
+
+**The bridge** has no window. *Start > ftirt > ftirt bridge* starts it (a second one ends by itself while one
+serves); `ftirt bridge` in a console runs it there instead (Ctrl+C ends it), for tests and diagnosis; `ftirt bridge
+start` starts it in this account's desktop session from an SSH login too. Each account keeps its own profile and
+results (`%USERPROFILE%\ftirt`, `%USERPROFILE%\ftirt_runs`); the installer and the uninstaller never touch them.
+
+**Updating**: run the newer setup the same way. It ends ftirt's processes first (the bridge, the MCP servers the
+Claude app started over SSH, a running request); an ftirt started while the files are replaced ends at once. If
+Windows ran some of them with administrator rights (over SSH, for an administrator account), the setup offers to end
+them as an administrator. Then start the bridge again (the last page, or *Start > ftirt > ftirt bridge*), and in the
+Claude app reconnect the ftirt connector (its MCP server was ended; the app itself is not). Updates go through the
+setup and not pip: pip cannot replace files a running ftirt-mcp holds open (numpy's compiled modules).
+
+**Uninstalling**: *Settings > Apps*, or Start > ftirt > Uninstall ftirt. The program files, the Start menu, the PATH
+entry, the log-in shortcut and the firewall rule go; every account's profile and results, and the facility folder,
+stay.
+
+**From a pip install to the installer** (`pip install -e ".[mcp]"` in a clone, on the system Python, as until
+2026.12.11.43):
+1. End what runs from it: `ftirt bridge remove` (the scheduled task), and quit the Claude app on the Mac this last
+   time (pip's files are held open by its ftirt-mcp).
+2. `python -m pip uninstall ftir-translator` (the dependencies can stay; the installer has its own).
+3. Run `ftirt-setup-<version>.exe` from the release.
+4. The Claude app's entry: `ftirt-mcp` over SSH, as in `connect.txt` (the installed one, on the machine's PATH). The
+   entry that named the system Python (`python.exe -m ftir_translator.mcp_server`) must change.
+
+The profile, the background reference and the results are the same files and stay. From then on, updates are the
+setup (above).
+
+## From another computer, over SSH
+
+On the PC: *Settings > System > Optional features > OpenSSH Server*, started and set to Automatic; your Mac's public
+key in `C:\Users\<user>\.ssh\authorized_keys` (for an administrator account:
+`C:\ProgramData\ssh\administrators_authorized_keys`). Then the entry from `connect.txt` goes in the Claude app's MCP
+settings on the Mac (*Settings > Developer > Edit Config*), beside the others:
+
+```json
+"ftirt": {"command": "ssh", "args": ["-T", "-x", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30",
+          "<user>@<pc>", "ftirt-mcp"]}
+```
+
+Quit the app completely and open it again; the tools appear in chats started after that. `connect.txt` also has the
+check to run from the Mac's terminal first (the instrument's JSON, no password asked). The bridge must run at the PC
+(at log-in, or *Start > ftirt > ftirt bridge*): an SSH session cannot reach OMNIC's DDE, only the bridge's files.
+
+## A facility PC: users with their own chats (labt)
+
+ftirt uses labt ([lab_translator](https://github.com/feranick/lab_translator)), as dsxt, ls6t and phnt do, so that
+other people can run the FTIR from their own chats, each within the limits an admin sets. The installer carries it;
+nothing changes until an admin makes the facility folder.
+
+1. **Once, as an elevated Administrator**: tick *Make this a facility PC* in the installer, or run `ftirt admin
+   init` (PowerShell, *Run as administrator*). It makes `C:\ProgramData\ftirt` with this account's reviewed profile
+   (users read it, cannot change it), the background check's reference, the first policy (nobody allowed yet; you an
+   admin), the session's certificate and the folders' permissions. From then on every account's ftirt works with it:
+   one request at a time, whoever's (the lock and the bridge's files are in its `live` folder), and a usage line per
+   request and per session. **Restart the bridge** after it (its folder moves to `live\bridge`).
+2. **The admin page**: *Start > ftirt > ftirt admin page* (elevated, on the PC) or `ftirt admin --ssh <user>@<pc>`
+   from your Mac (over SSH, nothing new listens on the PC). Allow accounts, the kinds each may run (`background` and
+   `spectrum`; the admin's kinds, `diagnostics`, `alignment` and `bench`, are never a user's), and lower the limits
+   (longest study, most scans). Usage per account, CSV.
+3. **A user**, logged in at the PC: *Start > ftirt > ftirt session*. The window shows the line to pair a chat
+   (address, code, fingerprint; also as a QR code), the FTIR and the request with its go-ahead (Yes / No) and STOP.
+   It also runs the bridge when none runs, in the user's own desktop, where their OMNIC runs. Their chat needs
+   **labt-client** once, from labt's [releases](https://github.com/feranick/lab_translator/releases/latest) (Claude
+   desktop: `labt-client.mcpb`; other apps: `labt-client-setup.exe` or `install-labt-client.sh`), or the FTIR's own
+   entry from **ftirt's** [releases](https://github.com/feranick/nicoletFTIR_translator/releases/latest)
+   (`labt-client-ftirt.mcpb`, `labt-client-ftirt-setup.exe`, `install-labt-client-ftirt.sh`). labt's
+   [user's guide](https://github.com/feranick/lab_translator/blob/main/USER_GUIDE.md) has the details. They type
+   the line in the chat; the chat pairs and runs studies within their limits, the refusals saying so and whom to ask.
+4. **End session**: the chat loses access at once; a request that is running runs on until it has put OMNIC's
+   settings back. Leaving the PC: lock the screen, do not log off (OMNIC and the bridge end with the log-off).
+5. **The go-ahead in the chat** (optional): by default each collection's go-ahead is answered only at the PC (the
+   session window's Yes / No, or `ftirt confirm`). To let people answer it in their own chat as well, as an elevated
+   Administrator: `ftirt profile set operator.chat_answers true` (`false` turns it off). It is the instrument's
+   setting, for every account; each chat answers only its own account's request, and only with what the person
+   typed. Turn it on only if whoever answers knows what is on the crystal.
+6. **Your own SSH entry** (`ftirt-mcp`) stays the admin's way in. While someone else has a session its requests are
+   refused, saying whose session it is: end it from the admin page first if you need the FTIR.
+
+The installer opens TCP port 8913 in Windows' firewall for the users' chats (domain and private networks); a
+university network may also need it open between the users' computers and the PC.
+
+## Building the installer
+
+`installer/build_installer.py` stages python.org's embeddable Python for 64-bit Windows, installs the package and its
+dependencies into it as Windows wheels, adds Tk, the launchers, the guides and the examples, and runs NSIS on
+`installer/ftirt.nsi`. It runs on macOS, Windows or Linux, with network access:
+
+```bash
+brew install makensis                    # macOS  (Windows: winget install NSIS.NSIS;  Linux: apt install nsis)
+python3 installer/build_installer.py     # -> dist/ftirt-setup-<version>.exe and its .sha256
+```
+
+Built elsewhere than on Windows it has no Tk (no session window at the PC: the go-ahead is then `ftirt confirm`)
+unless `--tk-from` names a Windows Python folder of the same version. `--no-nsis` stages the files only
+(`build/installer/stage`); `--python 3.14.10` chooses the embeddable Python; `--sign "signtool sign /a /fd sha256
+{file}"` signs the result if you have a code-signing certificate.
+
+On GitHub, the `installer` job of `.github/workflows/release.yml` does this for every version tag on a clean Windows
+machine: it builds the setup, installs it silently, checks it on the simulator (`FTIRT_MODE=sim`: the bridge, a
+status, the examples, a request with its go-aheads), installs it again over a running bridge, uninstalls it, and
+attaches the setup to the tag's release. *Actions > release > Run workflow* builds one by hand. dsxt's installer is
+the model.
+
+## From source (developers)
+
+```
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+python installer/labt.py install                    # labt, the pinned version, from its tag on GitHub
+pip install -e ".[mcp,test]"
+FTIRT_MODE=sim ftirt instrument                     # the simulator
+pytest
+```

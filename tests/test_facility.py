@@ -56,6 +56,20 @@ def test_a_user_runs_what_the_admin_allows(facility, monkeypatch):
     assert not r["ok"] and "0.5 min" in " ".join(r["errors"])
 
 
+def test_admin_kinds_are_never_a_user_s(facility, monkeypatch):
+    """Even listed in the user's policy kinds, alignment, bench and diagnostics are refused and not described."""
+    from lab_translator.facility import current_user
+    monkeypatch.setenv("FTIRT_ACCESS", "user")
+    FAC.clear_cache()
+    pol, _ = FAC.load_policy()
+    pol["users"][current_user()] = {"allowed": True, "kinds": ["background", "spectrum", "alignment", "bench"]}
+    _as_admin(monkeypatch, pol, "test: an admin kind listed for a user")
+    assert list(api.study_format()["format"]["kinds"]) == ["background", "spectrum"]
+    for k in ({"kind": "alignment"}, {"kind": "bench", "gain": 1}, {"kind": "diagnostics"}):
+        r = api.validate_request({"a": k})
+        assert not r["ok"] and "admin's only" in " ".join(r["errors"]), r
+
+
 def test_the_lock_is_the_facility_s(facility):
     assert config.lock_path() == FAC.live_dir() / "sim_lock.json"
 
@@ -96,7 +110,8 @@ def test_a_paired_chat_runs_the_tools(session):
     err, out = _call(session, "validate_studies", {"studies": {"b": {"kind": "background"}}}, tok)
     assert not err and out["ok"]
     err, out = _call(session, "study_format", {}, tok)
-    assert not err and set(out["format"]["kinds"]) == {"background", "spectrum"}
+    assert not err and set(out["format"]["kinds"]) == {"background", "spectrum", "diagnostics", "alignment", "bench"}
+    # this test's account is the facility's admin: labt's admin mode, every kind (a user's: test_admin_kinds_...)
 
 
 def test_the_client_tool_list_is_current():

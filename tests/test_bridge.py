@@ -72,3 +72,23 @@ def test_no_bridge_refuses_saying_how_to_start_it(env, monkeypatch):
     r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
     st = until(ended(r["request"]))
     assert st["state"] == "refused" and "ftirt bridge start" in st["error"]
+
+
+def test_a_session_hosts_the_bridge_when_none_runs(env):
+    """`ftirt session` (facility_session): a user's session window serves the bridge in their desktop when no other
+    serves its folder, and stops it with the session; while another serves, it hosts none."""
+    from ftir_translator import facility_session as FS
+    b = FS.host_bridge()
+    assert b is not None
+    over = instrument.OmnicBridge()
+    until(lambda: over.client.alive()[0])
+    assert FS._bridge_row() == ["the bridge", "in this window"]
+    assert FS.host_bridge() is None                        # a second window: the first one's bridge serves
+    FS.end_hosted()
+    assert over.client.heartbeat()["state"] == "stopped" and not FS.HOSTED
+    other = instrument.make_bridge()
+    other.serve_in_background(poll=0.01)
+    until(lambda: over.client.alive()[0])
+    assert FS.host_bridge() is None and FS._bridge_row()[1].startswith("another")
+    other.stop_and_wait()
+    assert FS._bridge_row() == ["the bridge", "not running"]

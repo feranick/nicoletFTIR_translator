@@ -58,9 +58,7 @@ def cmd_bridge(a):
     from . import config, instrument
     from .runner import LIFE
     if a.action == "serve":
-        inst = instrument.Simulated() if config.simulated() else instrument.OmnicDDE()
-        b = B.Bridge("ftirt", instrument.bridge_verbs(inst), config.bridge_dir(), version=__version__,
-                     info=lambda: instrument.bridge_info(inst), mode="sim" if config.simulated() else "dde")
+        b = instrument.make_bridge()
         return B.main_serve(b, lifecycle=LIFE, holding=lambda: InstrumentLock(config.lock_path()).holder(),
                             start_hint="Started at log-in or with `ftirt bridge start`.")
     if a.action == "remove":

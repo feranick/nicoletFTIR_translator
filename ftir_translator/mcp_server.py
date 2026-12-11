@@ -44,8 +44,14 @@ crystal was not clean, so collect the background again before any spectrum).
 
 Limits come from the profile a person reviewed; you cannot change them. On a shared facility PC (a session paired
 through labt-client) the limits are this account's, set by the instrument's admin: a refusal says so and whom to
-ask; never suggest a way around it. Alignment, laser calibration, diagnostics and bench settings are the
-instrument's admin's, never a chat's."""
+ask; never suggest a way around it.
+
+The admin's kinds (diagnostics, alignment, bench) appear in study_format only for the instrument's admin; a user's
+request for one is refused, whatever the policy. Run them only when the admin asks. diagnostics reads only (the bench
+and the last clean background's interferogram against OMNIC's acceptable range: report its verdict). alignment is
+OMNIC's AutoTune (about 4 minutes, after a go-ahead: nothing on the crystal); report its stages and that the next
+background shows the signal after it. bench sets gain and/or velocity, read back; say that the settings stay until
+OMNIC is restarted. Laser verification is not available through ftirt."""
 
 server = _Server("ftirt", instructions=INSTRUCTIONS)
 USER_TOOLS = ("study_format", "validate_studies", "instrument", "run_studies", "study_status", "confirm", "cancel",

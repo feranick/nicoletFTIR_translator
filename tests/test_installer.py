@@ -1,0 +1,74 @@
+"""The installer's Python side (winsetup install, the marker an update leaves, the guides' links) and its NSIS script
+(compiled where makensis is installed: GitHub's Windows runner, a developer's computer)."""
+import importlib
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from lab_translator import winsetup as W
+
+from ftir_translator import winsetup
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_install_writes_the_entry_with_ftirt_mcp_on_the_path(tmp_path, monkeypatch):
+    added = []
+    monkeypatch.setattr(W, "add_to_path", lambda d, machine=False, log=None: added.append((Path(d), machine)) or True)
+    py = tmp_path / "python" / "python.exe"
+    log = W.Log(tmp_path / "install.log")
+    code = winsetup.install(py, tmp_path / "bin", on_path=True, compile_=False, log=log)
+    assert code in (0, 2)                                    # 2: a warning (no Tk, no OMNIC here)
+    assert added == [(tmp_path / "bin", True)]               # every account's PATH
+    text = (tmp_path / "connect.txt").read_text()
+    assert '"ftirt-mcp"' in text and "Start > ftirt > ftirt bridge" in text
+    assert "the MCP server loads" in (tmp_path / "install.log").read_text()
+
+
+def test_without_the_path_the_entry_names_the_python(tmp_path, monkeypatch):
+    monkeypatch.setattr(W, "add_to_path", lambda *a, **k: pytest.fail("PATH changed unasked"))
+    py = tmp_path / "python" / "pythonw.exe"
+    winsetup.install(py, tmp_path / "bin", on_path=False, compile_=False, log=W.Log(None))
+    text = (tmp_path / "connect.txt").read_text()
+    assert "python.exe -m ftir_translator.mcp_server" in text and "pythonw" not in text
+
+
+def test_an_update_in_progress_ends_ftirt_at_once(tmp_path, monkeypatch):
+    """ftirt-installing beside the Python's folder: importing the package ends the process (exit 75)."""
+    (tmp_path / "python").mkdir()
+    marker = tmp_path / "ftirt-installing"
+    marker.write_text("x")
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "python"))
+    import ftir_translator
+    with pytest.raises(SystemExit) as e:
+        importlib.reload(ftir_translator)
+    assert e.value.code == 75
+    os.utime(marker, (0, 0))                                  # older than 15 minutes: a setup that did not finish
+    importlib.reload(ftir_translator)
+
+
+def test_the_guides_link_repository_files_at_this_tag():
+    sys.path.insert(0, str(ROOT / "installer"))
+    import build_installer as B
+    html = B.doc_links_to_repo('<a href="planning.md#x">p</a> <a href="INSTALL.html">i</a>', ver="2026.12.11.43")
+    assert "nicoletFTIR_translator/blob/2026.12.11.43/planning.md#x" in html and 'href="INSTALL.html"' in html
+
+
+@pytest.mark.skipif(not shutil.which("makensis"), reason="NSIS not installed here")
+def test_the_nsis_script_compiles(tmp_path):
+    st = tmp_path / "stage"
+    for d in ("python", "bin", "docs", "examples"):
+        (st / d).mkdir(parents=True)
+    for f in ("python/python.exe", "python/pythonw.exe", "docs/INSTALL.html"):
+        (st / f).write_text("")
+    for f in (ROOT / "installer" / "bin").iterdir():
+        shutil.copy2(f, st / "bin" / f.name)
+    out = tmp_path / "ftirt-setup-test.exe"
+    p = subprocess.run(["makensis", "-V2", "-WX", "-DVERSION=2026.12.11.43", f"-DSTAGE={st}", f"-DOUTFILE={out}",
+                        str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert out.stat().st_size > 50_000

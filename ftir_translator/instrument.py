@@ -238,6 +238,80 @@ class FTIR(Instrument):
                                        "no earlier background to compare at these settings: now the reference")
         return out
 
+    # ------------------------------------------------------------ the admin's kinds (planning.md 2.0, 2.3)
+    def diagnostics(self, prof: dict) -> dict:
+        """Read only: OMNIC's state, the Bench group, and the interferogram of the background check's reference (the
+        last clean background): its peak against OMNIC's acceptable range for the gain (the Bench tab, 16:57:
+        "1.0 - 9.8 (Gain:1)", Max read in Min/Max mode)."""
+        st = self.status()
+        out = {"omnic": {k: st.get(k) for k in ("reachable", "busy", "why", "dialogs", "settings")
+                         if st.get(k) is not None}}
+        if not st.get("reachable"):
+            return out
+        out["bench"] = self.omnic().bench()
+        out["signal"] = interferogram_signal(config.background_reference(), out["bench"].get("values", {}), prof)
+        return out
+
+    def align(self, prof: dict, stopped, progress=None) -> dict:
+        """OMNIC's AutoTune (15:45: 228 s): NumScans 1 first (the DDE manual), [AutoTune Polling], its stages read
+        from Result Current until OMNIC is idle; the result says complete or stopped. The runner's restore puts
+        NumScans back."""
+        o = self.omnic()
+        a = o.apply({"scans": 1})
+        if not a["scans"]["ok"]:
+            raise OmnicError(f"OMNIC did not take NumScans 1 (read {a['scans']['read']!r}): nothing aligned")
+        limit = float(prof.get("admin", {}).get("alignment_max_s", 600.0))
+        o.autotune()
+        t0, seen, stages, last = time.time(), False, [], None
+        try:
+            while True:
+                el = time.time() - t0
+                if stopped():
+                    o.stop()                # whether StopCollect ends AutoTune: to see at the instrument
+                    self._wait_idle(o, STOP_S)
+                    raise Stopped(f"STOP during the alignment ({el:.1f} s in; OMNIC says "
+                                  f"{o.result_current()!r})")
+                cur = o.result_current()
+                if cur and cur != last:
+                    stages.append({"s": round(el, 1), "stage": cur})
+                    last = cur
+                    if progress:
+                        progress(f"alignment: {cur}")
+                busy = o.busy()
+                if busy:
+                    seen = True
+                elif seen or el > START_S:
+                    break
+                if el > limit:
+                    o.stop()
+                    self._wait_idle(o, STOP_S)
+                    raise OmnicError(f"the alignment did not end within {limit:.0f} s: stopped")
+                time.sleep(POLL_S)
+        except (DDEError, OSError) as ex:
+            self.reset()
+            raise OmnicError(f"OMNIC stopped answering during the alignment: {ex}") from ex
+        final = o.result_current()
+        if final and final != last:
+            stages.append({"s": round(time.time() - t0, 1), "stage": final})
+        done = "complete" in (final or "").lower()
+        if not seen:
+            raise OmnicError("the alignment did not start (MenuStatus never busy within "
+                             f"{START_S:.0f} s): a dialog in OMNIC?")
+        if not done:
+            raise OmnicError(f"the alignment did not complete: OMNIC says {final!r}")
+        return {"aligned": True, "seconds": round(time.time() - t0, 1), "stages": stages,
+                "note": "the next background's interferogram (diagnostics) shows the signal after it"}
+
+    def set_bench(self, want: dict) -> dict:
+        """Bench Gain / Velocity, each read back. They stay (the admin's choice) until OMNIC is restarted: OMNIC
+        then opens default.exp again (OMNIC 9.13 writes no experiment file by DDE: planning.md 1.3.1)."""
+        o = self.omnic()
+        done = o.set_bench(want)
+        bad = [f"{k} read back {v['read']!r}, not {v['asked']!r}" for k, v in done.items() if not v["ok"]]
+        if bad:
+            raise OmnicError("OMNIC did not take the bench settings: " + "; ".join(bad))
+        return {"bench": done, "note": "kept until OMNIC is restarted (it opens default.exp again)"}
+
     def stop_now(self) -> None:
         try:
             self.omnic().stop()
@@ -355,7 +429,6 @@ def _sessions() -> tuple[int | None, list[int]]:
     if sys.platform != "win32":
         return None, []
     import ctypes
-    import subprocess
     sid = ctypes.c_ulong()
     ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(sid))
     out = _tasklist_omnic()
@@ -370,7 +443,6 @@ def _omnic_dialogs() -> list[str]:
     if sys.platform != "win32":
         return []
     import ctypes
-    import subprocess
     from ctypes import wintypes as w
     out = _tasklist_omnic()
     pids = {int(p[1]) for line in out.splitlines()
@@ -404,7 +476,6 @@ def _remember_exe() -> None:
     _remember_exe.done = True
     try:
         import ctypes
-        import subprocess
         out = _tasklist_omnic()
         pids = [int(p[1]) for line in out.splitlines()
                 if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()]
@@ -497,6 +568,10 @@ def bridge_verbs(inst: FTIR) -> dict:
         o().delete_selected()
         return {}
 
+    def autotune(ctx):
+        o().autotune()
+        return {"started": True}
+
     verbs = {
         "status": (lambda ctx: inst.status(), 30, 0),
         "settings": (lambda ctx: o().settings(), 15, 0),
@@ -509,10 +584,49 @@ def bridge_verbs(inst: FTIR) -> dict:
         "export_background": (export_background, 60, 1),
         "display": (display, 30, 1),
         "delete_selected": (delete_selected, 30, 1),
+        "bench": (lambda ctx: o().bench(), 30, 0),
+        "result_current": (lambda ctx: {"result": o().result_current()}, 15, 0),
+        "set_bench": (lambda ctx: o().set_bench(ctx.args["want"]), 30, 1),
+        "autotune": (autotune, 30, 2),
         "start": (start, 30, 2),
         "launch": (launch, 30, 2),
     }
     return {name: B.Verb(guarded(fn), allowance, tier) for name, (fn, allowance, tier) in verbs.items()}
+
+
+def interferogram_signal(path: Path, bench: dict, prof: dict) -> dict:
+    """The interferogram of a background file (key 102): max, min, peak to peak and the centerburst's point, against
+    OMNIC's acceptable range for the gain the bench has now (the profile's diagnostics.signal_range, given for one
+    gain; another gain: the numbers only)."""
+    try:
+        ifg = spa.interferogram(path)
+        head = spa.read(path)
+    except (OSError, ValueError) as ex:
+        return {"reference": None, "why": f"no reference background to read ({type(ex).__name__}): collect a clean "
+                                          "background first"}
+    if ifg is None or not len(ifg):
+        return {"reference": head.get("title"), "why": "the background file has no interferogram (OMNIC's Save "
+                                                       "interferograms is off)"}
+    mx, mn = float(np.max(ifg)), float(np.min(ifg))
+    age_h = (time.time() - Path(path).stat().st_mtime) / 3600.0
+    out = {"reference": head.get("title"), "age_hours": round(age_h, 2), "max": round(mx, 4), "min": round(mn, 4),
+           "peak_to_peak": round(mx - mn, 4), "centerburst_point": int(np.argmax(np.abs(ifg))), "points": len(ifg)}
+    rng = prof.get("diagnostics", {}).get("signal_range") or {}
+    gain = bench.get("gain")
+    if rng and gain is not None and abs(float(gain) - float(rng.get("gain", 1))) < 1e-6:
+        lo, hi = float(rng["min"]), float(rng["max"])
+        out["acceptable"] = [lo, hi]
+        out["verdict"] = ("low: under OMNIC's acceptable range (alignment, the source, the crystal?)" if mx < lo else
+                          "high: over OMNIC's acceptable range (the gain?)" if mx > hi else "within OMNIC's range")
+    return out
+
+
+def make_bridge():
+    """The bridge `ftirt bridge` serves and `ftirt session` hosts (labt's Bridge over OMNIC's DDE, or the simulator)."""
+    from . import __version__
+    inst = Simulated() if config.simulated() else OmnicDDE()
+    return B.Bridge("ftirt", bridge_verbs(inst), config.bridge_dir(), version=__version__,
+                    info=lambda: bridge_info(inst), mode="sim" if config.simulated() else "dde")
 
 
 def bridge_info(inst: FTIR) -> dict:
@@ -566,6 +680,18 @@ class BridgeOmnic:
     def export_background(self, path: Path) -> Path:
         self._call("export_background", {"path": str(path)}, timeout_s=60)
         return Path(path)
+
+    def bench(self) -> dict:
+        return self._call("bench")
+
+    def set_bench(self, want: dict) -> dict:
+        return self._call("set_bench", {"want": want})
+
+    def autotune(self) -> None:
+        self._call("autotune")
+
+    def result_current(self) -> str:
+        return str(self._call("result_current").get("result", ""))
 
 
 class OmnicBridge(FTIR):

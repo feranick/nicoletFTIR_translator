@@ -13,10 +13,17 @@ instrument (2026-12-11):
   export_background(path)  [DisplayBackground] (the current background into OMNIC's window, selected), then Export
                 (2026-12-11 16:30)
   display()     [Display]: a spectrum collected over DDE goes to OMNIC's invisible window (InvisibleDDEWindow,
-                Macros\Pro guide); Display moves it into the active window, selected, for Export. Without it Export
+                Macros\\Pro guide); Display moves it into the active window, selected, for Export. Without it Export
                 writes whatever OMNIC has selected: after a STOP, the stopped partial (2026-12-11 17:29)
   delete_selected()  [DeleteSelectedSpectra]: the selected spectrum out of the window (ftirt's own background display
                 only, after its file was read: instrument._background_check)
+
+The admin's verbs (planning.md 2.0):
+  bench()       the Bench group (Gain, Velocity, Aperture, Source, BeamSplitter, Detector, ...), read 2026-12-11 15:41;
+                an item OMNIC refuses is reported, not a failure
+  set_bench(want)  pokes Bench Gain / Velocity and reads them back (never while busy)
+  autotune()    [AutoTune Polling]: the bench's alignment, about 228 s (15:45); its stages in Result Current
+  result_current()  Result Current: AutoTune's stage ("Maximizing laser signal" ... "Auto alignment complete")
 """
 from __future__ import annotations
 
@@ -35,6 +42,12 @@ ITEMS = {"scans": "Collect NumScans", "resolution": "Collect Resolution", "forma
          "preview": "Collect SurveyScan"}
 FORMATS = {"absorbance": "Absorbance", "transmittance": "%Transmittance"}
 BUSY_ITEM = "MenuStatus CollectSample"
+BENCH_ITEMS = {"gain": "Bench Gain", "velocity": "Bench Velocity", "aperture": "Bench Aperture",
+               "source": "Bench Source", "beamsplitter": "Bench BeamSplitter", "detector": "Bench Detector",
+               "beam_path": "Bench BeamPath", "adc": "Bench ADC", "high_cutoff": "Bench HighCutoff",
+               "low_cutoff": "Bench LowCutoff"}
+BENCH_SETTABLE = ("gain", "velocity")        # the Bench tab's dropdowns; its Aperture has none on the iS5 (16:57)
+AUTOTUNE_STAGES = ("Initializing bench alignment", "Maximizing laser signal", "Fine interferogram alignment")
 COMMANDS = {"background": "CollectBackground", "spectrum": "CollectSample"}
 
 
@@ -106,6 +119,48 @@ class Omnic:
     def stop(self) -> None:
         self.p.execute("[StopCollect]")
 
+    # ------------------------------------------------------------ the admin's verbs
+    def bench(self) -> dict:
+        """{values: {key: OMNIC's text, numbers as numbers}, not_read: {key: why}}."""
+        vals, nope = {}, {}
+        for k, item in BENCH_ITEMS.items():
+            try:
+                v = self.p.request(item)
+            except DDEError as ex:
+                nope[k] = f"{item}: {ex.code}"
+                continue
+            n = _num(v)
+            vals[k] = n if n is not None and k not in ("source", "beamsplitter", "detector", "beam_path") else v
+        return {"values": vals, **({"not_read": nope} if nope else {})}
+
+    def set_bench(self, want: dict) -> dict:
+        """Sets Bench Gain / Velocity and reads each back: {key: {asked, before, read, ok}}. Refused while busy."""
+        if self.busy():
+            raise OmnicError("OMNIC is busy (collecting, in a preview, or a dialog is open): nothing was changed")
+        out = {}
+        for k, v in want.items():
+            if k not in BENCH_SETTABLE:
+                raise OmnicError(f"bench {k}: not one ftirt sets ({', '.join(BENCH_SETTABLE)})")
+            item = BENCH_ITEMS[k]
+            before = _num(self.p.request(item))
+            try:
+                self.p.poke(item, f"{float(v):g}")
+            except DDEError as ex:
+                raise OmnicError(f"OMNIC refused {item} = {v} ({ex.code})") from ex
+            got = _num(self.p.request(item))
+            out[k] = {"asked": v, "before": before, "read": got,
+                      "ok": got is not None and abs(got - float(v)) <= 1e-4 * max(1.0, abs(float(v)))}
+        return out
+
+    def autotune(self) -> None:
+        self._exec("[AutoTune Polling]")
+
+    def result_current(self) -> str:
+        try:
+            return self.p.request("Result Current")
+        except DDEError as ex:
+            return f"(unreadable: {ex.code})"
+
     def display(self) -> None:
         self._exec("[Display]")
 
@@ -147,12 +202,17 @@ class SimPort:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
               "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
               "starting_until": None, "dialog": None,
-              "sample_on_crystal": False, "invisible": None, "window": []}
+              "sample_on_crystal": False, "invisible": None, "window": [], "result_current": "",
+              "bench": {"Gain": "1.000000", "Velocity": "0.474700", "Aperture": "100.000000", "Source": "IR",
+                        "BeamSplitter": "KBr", "Detector": "DTGS KBr", "BeamPath": "FrontMain", "ADC": "24",
+                        "HighCutoff": "4000.000000", "LowCutoff": "400.000000"}}
         st.update(store.read_json(self.path) or {})
         c = st.get("collecting")
         if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
             st["collecting"] = None
-            if c["what"] == "spectrum":           # into OMNIC's invisible DDE window: [Display] shows and selects it
+            if c["what"] == "autotune":
+                st["result_current"] = "Auto alignment complete"
+            elif c["what"] == "spectrum":         # into OMNIC's invisible DDE window: [Display] shows and selects it
                 st["invisible"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
             else:
                 st["background"] = {"time": c["time"], "resolution": c["resolution"], "scans": c["scans"],
@@ -202,6 +262,14 @@ class SimPort:
             return "Disabled" if st["collecting"] or st.get("dialog") else "Enabled"
         if item == "Result Error":
             return st["result_error"]
+        if item == "Result Current":
+            c = st["collecting"]
+            if c and c["what"] == "autotune":             # the stages at 15:45's proportions (0.1, 1.1, 66 of 228 s)
+                f = 1 - (c["until"] - time.time()) * self.speed / 228.0
+                return AUTOTUNE_STAGES[0 if f < 0.005 else 1 if f < 0.29 else 2]
+            return st["result_current"]
+        if item.startswith("Bench ") and item[6:] in st["bench"]:
+            return st["bench"][item[6:]]
         for k, it in ITEMS.items():
             if item == it:
                 return st[k]
@@ -215,6 +283,10 @@ class SimPort:
                 st[k] = f"{float(value):.6f}" if k == "resolution" else (value.upper() if k == "preview" else value)
                 self._save(st)
                 return
+        if item in ("Bench Gain", "Bench Velocity"):
+            st["bench"][item[6:]] = f"{float(value):.6f}"
+            self._save(st)
+            return
         raise DDEError(f"poke {item!r}", "NOTPROCESSED")
 
     def execute(self, command: str) -> None:
@@ -246,6 +318,13 @@ class SimPort:
             st["result_error"] = "OK"
             self._save(st)
             return
+        if command == "[AutoTune Polling]":
+            if st["collecting"]:
+                raise DDEError(f"execute {command!r}", "NOTPROCESSED")
+            st["collecting"] = {"what": "autotune", "until": time.time() + 228.0 / self.speed, "preview": False}
+            st["result_current"], st["result_error"] = AUTOTUNE_STAGES[0], "OK"
+            self._save(st)
+            return
         if command == "[Display]":                   # nothing to move: accepted all the same (2026-12-11 17:34)
             if st["invisible"]:
                 st["selected"], st["invisible"] = st["invisible"], None
@@ -261,7 +340,9 @@ class SimPort:
             return
         if command == "[StopCollect]":                # the stopped partial stays, selected (2026-12-11 17:26)
             c = st["collecting"]
-            if c and c["what"] == "spectrum":
+            if c and c["what"] == "autotune":
+                st["result_current"] = "Auto alignment stopped"
+            elif c and c["what"] == "spectrum":
                 st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
                 st["window"] = st["window"] + [c["title"]]
             st["collecting"], st["result_error"] = None, "OK"
@@ -295,4 +376,9 @@ class SimPort:
             return
         hist = (f"Collect Sample\n\t Background collected on {bkg.get('time')} (simulated);\n\t Final format:\t"
                 f"{s['format']}\n\t Resolution:\t {s['resolution']:.3f} from 400.0000 to 4000.0000\n")
-        spa.write(path, s["title"], 4000.0, 400.0, y, s["scans"], bkg.get("scans", s["scans"]), hist)
+        ifg = None
+        if s.get("single_beam"):                    # its interferogram: OMNIC's centerburst at 1525 of 25926 points,
+            i = np.arange(25926) - 1525             # 1.002 clean, 0.912 with the film on (16:06-16:24)
+            ifg = (0.912 if s.get("sample") else 1.002) * (np.exp(-(i / 3.0) ** 2) * np.cos(i / 1.7)
+                                                         - 0.56 * np.exp(-((i - 8) / 2.0) ** 2))
+        spa.write(path, s["title"], 4000.0, 400.0, y, s["scans"], bkg.get("scans", s["scans"]), hist, ifg=ifg)

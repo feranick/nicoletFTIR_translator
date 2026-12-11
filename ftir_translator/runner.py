@@ -39,7 +39,20 @@ def _collect(what: str):
     return run
 
 
-KIND_RUNNERS = {"background": _collect("background"), "spectrum": _collect("spectrum")}
+def _diagnostics(inst, name, study, prof, folder, stopped) -> dict:
+    return inst.diagnostics(prof)
+
+
+def _alignment(inst, name, study, prof, folder, stopped) -> dict:
+    return inst.align(prof, stopped, progress=lambda msg: R.set_state(folder, stage=msg))
+
+
+def _bench(inst, name, study, prof, folder, stopped) -> dict:
+    return inst.set_bench({k: study[k] for k in ("gain", "velocity") if k in study})
+
+
+KIND_RUNNERS = {"background": _collect("background"), "spectrum": _collect("spectrum"),
+                "diagnostics": _diagnostics, "alignment": _alignment, "bench": _bench}
 
 
 def _heartbeat(f: Path, done: threading.Event) -> None:

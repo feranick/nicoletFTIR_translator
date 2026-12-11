@@ -34,6 +34,17 @@ DEFAULTS = {
         "exe": "",                       # omnic32.exe; empty: the path ftirt saw OMNIC run from, or Windows' App Paths
         "start_wait_s": 180.0,           # OMNIC answering DDE and idle within this, or the request is refused
     },
+    "bench": {                           # what a bench study may set (the Bench tab's dropdowns: to check against them)
+        "gains": [1.0, 2.0, 4.0, 8.0],
+        "velocities": [0.1581, 0.3165, 0.4747, 0.6329, 0.9494, 1.2659, 1.8988],     # cm/s; 0.4747 the iS5's now
+    },
+    "diagnostics": {                     # OMNIC's Bench tab, 2026-12-11 16:57: "Outside acceptable range: 1.0 - 9.8
+        "signal_range": {"gain": 1.0, "min": 1.0, "max": 9.8},                     # (Gain:1)", Max 0.97, Min -0.53
+    },
+    "admin": {
+        "alignment_s": 240.0,            # AutoTune took 228 s (15:45)
+        "alignment_max_s": 600.0,        # not idle by then: stopped, the request fails
+    },
     "operator": {
         "chat_answers": False,           # the go-ahead may be answered in the chat (confirm): a person turns it on
         "answer_wait_min": 10.0,         # no answer to a go-ahead in this time: that collection is not made

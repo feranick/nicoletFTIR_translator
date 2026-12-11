@@ -37,6 +37,8 @@ def study_format(kind: str | None = None) -> dict:
     fr = _fac().for_request({})                             # a facility user's: the account's limits & allowed kinds
     prof = fr["profile"]
     allowed = (fr.get("effective") or {}).get("kinds") if fr.get("mode") == "user" else None
+    if allowed is not None:                                 # the admin's kinds are never a user's (facility.py)
+        allowed = [k for k in allowed if k not in S.ADMIN_KINDS]
     go_ahead = [k for k in S.GO_AHEAD_KINDS if allowed is None or k in allowed]
     return {"format": S.describe(kind=kind, allowed_kinds=allowed), "limits": prof["limits"],
             "go_ahead_kinds": go_ahead, "status": status()}

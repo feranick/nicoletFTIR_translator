@@ -70,6 +70,15 @@ class _LazyTools:
         return self._get().call(name, args)
 
 
+def _kind_errors(name: str, study, kinds, user: str):
+    """labt's hook for a facility user's study: the admin's kinds (diagnostics, alignment, bench) are never a user's,
+    whatever the policy lists (Nicola, 2026-12-11); every other kind follows labt's rule (None)."""
+    k = study.get("kind") if isinstance(study, dict) else None
+    if k in studies.ADMIN_KINDS:
+        return [f"{name}: kind '{k}' is the instrument admin's only: ask the instrument's admin"]
+    return None
+
+
 INSTRUMENT = Instrument(
     tool="ftirt", title="the FTIR", prefix="FTIRT", port=8913, version=__version__,
     repo="https://github.com/feranick/nicoletFTIR_translator",                                      # its releases hold labt-client-ftirt
@@ -80,7 +89,8 @@ INSTRUMENT = Instrument(
                 "background_reference.spa", "sim_background_reference.spa"),
     init_skip=("lock.json", "lock.json.lock", "sim_lock.json", "sim_lock.json.lock", "bridge", "omnic_exe.json"),
     tools=_LazyTools(), instrument_name=lambda: "Thermo Nicolet iS5 FTIR",
-    lock_holder=_holder, cancel=_cancel, reach_check=_reach)
+    lock_holder=_holder, cancel=_cancel, reach_check=_reach,
+    kind_errors=_kind_errors)
 FAC = Facility(INSTRUMENT)
 
 

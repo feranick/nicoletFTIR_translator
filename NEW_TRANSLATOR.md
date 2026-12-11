@@ -226,6 +226,7 @@ automation; dsxt is also the reference for using labt). One chat per translator:
 - [ ] 8. Phases 1-5 passed at the instrument, each recorded
   (2026-12-11: written in `TESTING.md`; phases 1-3 passed, A4 and C5 to run; 4 and 5 next)
 - [ ] 9. The installer; `<tool> admin init` on the instrument PC; a session paired from a user's computer
+  (2026-12-11, 2026.12.11.43: the installer built and its workflow written; at the PC: TESTING.md phase 5)
 - [ ] 10. First release tagged; `labt-client-<tool>` on the release
 
 ## When something goes wrong

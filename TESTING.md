@@ -56,12 +56,29 @@ The Claude app on the Mac starts `ftirt-mcp` on the PC over SSH, as for dsxt, ls
 
 D7 **passed** 17:41-17:48 (.39, `20261211_174138_920_b9e4`); A4 passed at 17:41 (the reason's wording to improve).
 
-## Phase 5: the facility (step 9)
+## Phase 5: the installer and the facility (step 9; 2026.12.11.43)
 
-| Test | Steps | Expected |
-|---|---|---|
-| E1 | At the PC, as an administrator: `ftirt admin init` | `C:\ProgramData\ftirt` with the policy (this account an admin, nobody allowed), the certificate; the profile and `background_reference.spa` copied in (the reference into `live\`) |
-| E2 | `ftirt bridge remove`, `ftirt bridge start`; `ftirt instrument` | reachable: the bridge now serves `C:\ProgramData\ftirt\live\bridge` |
-| E3 | `ftirt admin`: the "For users" section; the firewall rule it names for TCP 8913, once | the address, the fingerprint, the rule present |
-| E4 | `ftirt session` at the PC; its line typed in a chat on the Mac (labt-client) | paired; the user tools; a request answered in the session window (Yes / No, STOP) |
-| E5 | A second account (a user in the policy) with its own session, while the first holds the instrument | refused with who holds it; the policy's kinds and limits applied |
+"Remote" says whether the test can be run over Remote Desktop with nobody at the instrument (no sample to place):
+OMNIC runs in the desktop session RDP shows.
+
+| Test | Steps | Expected | Remote |
+|---|---|---|---|
+| E0 | The release's `ftirt-setup-<version>.exe` on the PC, after INSTALL.md's "From a pip install to the installer" (`ftirt bridge remove`, the Claude app quit, `pip uninstall ftir-translator`); defaults kept | installed with warnings at most (`install.log`: "the MCP server loads", "tkinter ... can open", OMNIC's path); the Start menu; `ftirt bridge.lnk` in Startup; the last page starts the bridge; `ftirt instrument` reachable in ftirt PowerShell | yes |
+| E1 | From the Mac: `ssh -T -x -o BatchMode=yes <user>@<pc>.mit.edu ftirt instrument`; the Claude app's entry changed to `connect.txt`'s (`ftirt-mcp`); "what is the FTIR set to?" in a new chat | the instrument's JSON, no password; the tools answer as in D4 | yes |
+| E2 | Run the setup again over a running bridge and a chat's ftirt-mcp | both end (the heartbeat says stopped), the update installs, the bridge starts again from the last page | yes |
+| E3 | Reboot the PC, log in (RDP) | the bridge runs (Startup) before anyone starts it: `ftirt instrument` from the Mac answers | yes |
+| E4 | `ftirt admin init` (elevated, or the installer's facility section); then restart the bridge (ftirt bridge from the Start menu, after ending the old one) | `C:\ProgramData\ftirt` with the policy (this account an admin), the certificate, `live\background_reference.spa`; `ftirt instrument` reachable through `live\bridge` | yes |
+| E5 | The admin page (`ftirt admin --ssh <user>@<pc>` from the Mac): allow a second account, kinds background and spectrum; also list `alignment` for it | the policy saved; the second account's `study_format` shows background and spectrum only; an `alignment` study refused ("the instrument admin's only") | yes |
+| E6 | Log in at the PC as the second account (RDP), Start > ftirt > ftirt session; pair a chat on the Mac with the window's line (labt-client) | paired; the window shows "the bridge: in this window" when none ran (or "another (pid)"); a background request's go-ahead answered in the window (Yes); STOP from the window during a collection | a collection: someone at the crystal, or an empty-crystal background |
+| E7 | End session with a request running; then the first account's own SSH entry while the second's session is open | the request runs on and puts OMNIC back; the bridge hosted by the window stops after it; the admin's request refused, naming whose session it is | yes |
+
+## Phase 6: the admin's kinds (2026.12.11.43; planning.md 2.3)
+
+| Test | Steps | Expected | Remote |
+|---|---|---|---|
+| F1 | A chat (the admin's SSH entry): a `diagnostics` study; then Expt Set's Bench tab | the bench values as the tab shows them (gain 1, velocity 0.4747, aperture 100, DTGS KBr, KBr, IR, 4000-400); no `not_read` (else: the item names to fix); the signal from the reference background near the tab's Max (0.97-1.00) with its verdict | yes |
+| F2 | `bench` with gain 2; the Bench tab; `diagnostics`; then `bench` with gain 1 | read back 2, the tab shows 2; back to 1. The tab's Gain and Optical velocity lists noted (the profile's bench.gains, bench.velocities to match them) | yes |
+| F3 | `alignment` (go-ahead: nothing on the crystal), then a background and `diagnostics` | the stages as at 15:45 (Initializing, Maximizing laser signal, Fine interferogram alignment, complete), about 228 s; NumScans back to 32; the signal after it | yes, the crystal known empty |
+| F4 | `alignment`, then STOP from the chat after about 60 s | what Result Current says ("Auto alignment stopped"?) and whether OMNIC is idle within 15 s; if not: how AutoTune is stopped (a person at the PC) | yes |
+| F5 | Probe, a person at the PC: `dde_check.ps1 -Items "MenuStatus LaserAdjustment"`, then Diagnostic tab > Laser Verification... by hand, noting what it asks for | what laser verification needs (a standard in the beam? a dialog?); then whether `[LaserAdjustment]` opens the same; where "Last verified" is kept | no: a person decides each step |
+| F6 | The C6 fix's probe (planning.md section 3, 17:57): `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, `-Items "MenuStatus Add;MenuStatus CollectSample"`, `-Exec "[Add]"`, then the Window menu | the partial added to Window1, the Collect Sample window closed; then a collection after it a new spectrum | yes (an empty crystal) |

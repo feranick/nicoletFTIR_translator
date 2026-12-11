@@ -8,7 +8,7 @@ import sys
 
 from lab_translator import winsetup as W
 
-MODULES = ["lab_translator", "ftir_translator", "mcp"]          # TEMPLATE: the instrument's own libraries too
+MODULES = ["lab_translator", "ftir_translator", "mcp", "numpy"]
 
 
 def check(log: W.Log | None = None) -> bool:

@@ -11,7 +11,7 @@ requires-python = ">=3.14"
 authors = [{ name = "Nicola Ferralis" }]
 dependencies = [
     "lab_translator==2026.12.10.20",           # labt: the facility layer (installer/labt.py fetches its tag)
-    # TEMPLATE: the instrument's own libraries (its SDK, numpy for its data...): as many as it needs
+    "numpy>=2",                                  # the spectra (the .spa reader, the simulator)
 ]
 
 [project.optional-dependencies]

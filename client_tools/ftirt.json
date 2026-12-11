@@ -1,7 +1,7 @@
 [
  {
   "name": "study_format",
-  "description": "The study format (the kinds, their keys and an example of each), this account's limits, which kinds need a\nperson's go-ahead, and ftirt's status. Optional kind (e.g. 'wait' or 'wait,move') returns only those\nkinds. Read it first.",
+  "description": "The study format (the kinds, their keys and an example of each), this account's limits, which kinds need a\nperson's go-ahead, and ftirt's status. Optional kind (e.g. 'spectrum' or 'background,spectrum') returns\nonly those kinds. Read it first.",
   "inputSchema": {
    "properties": {
     "kind": {

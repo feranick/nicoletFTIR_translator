@@ -355,7 +355,54 @@ puts the person's experiment back at the end (`restore`), and refuses to start w
 
 ## 2. The study kinds
 
-TEMPLATE: the kinds a person will ask for, their keys and units, which need the go-ahead.
+Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
+
+| Kind | What | Keys (units) | Go-ahead | Who |
+|---|---|---|---|---|
+| `background` | collect a background; it replaces OMNIC's current one | `scans` (count), `resolution` (cm-1), `title` | **yes**: "is the crystal clean and empty?" | users (default kinds) |
+| `spectrum` | collect a sample spectrum, read back from the `.spa` OMNIC exports | `title`, `scans`, `resolution` (cm-1), `format` (`absorbance` or `transmittance`) | **yes**: "is the sample on the crystal, the pressure arm down?" | users (default kinds) |
+| alignment, laser calibration, diagnostics, bench settings | **admin only** (Nicola: ftirt should do or help with them for the admin) | to design once their DDE commands are probed (`AutoTune` is in the DDE manual; the Bench group's parameters; the rest to find) | yes | the instrument's admin, never a facility user (labt's `kind_errors` hook refuses them to users whatever the policy) |
+
+- **The go-ahead is asked before every collection**, not once per request: one sample on the crystal at a time, so a
+  request with two samples needs a person between them (my reading of Nicola's "yes"; once per request is a small
+  change if he meant that). The question names the study, its title, scans, resolution and time.
+- **Defaults: resolution 1 cm-1, 32 scans** (the facility's iD7 experiment), format Absorbance; the profile holds
+  them, with the resolutions allowed and the most scans. The admin may lower per account: the longest study, the
+  most scans (labt `Limit`s).
+- **Every collection** sets, by DDE and read back: Preview off (`Collect SurveyScan` FALSE), scans, resolution,
+  format; collects with `Auto Polling`; follows `MenuStatus`; exports the `.spa` (and `.csv`) into the request's
+  folder and reports what its header says (title, points, range, scans, background scans, resolution, format,
+  background time) beside what was asked: a difference makes the result unreliable, with the reason. **`restore`
+  writes back every setting it changed** (read before the request). It never sets anything while OMNIC is busy.
+- **Time**: OMNIC's estimate at 1 cm-1 is 92 s for 32 scans (2.9 s a scan) plus about 5 s (P1.10, P1.13); other
+  resolutions scaled by 1/resolution (the scan's length) until measured.
+- **The `.spa` reader**: a short reader of the keys used (2 header, 3 data, 27 history; `ftir_translator/spa.py`)
+  rather than spectrochempy's `read_omnic`, whose dependencies would weigh on the installer for three keys (Nicola's
+  rule allows dropping a heavy library where its size is not worth it).
+
+### 2.1 For labt: the desktop-session bridge
+
+ftirt needs what dsxt built for itself: a process in the instrument software's desktop session (DDE, like UI
+Automation, does not cross sessions: P1.2), a file protocol for commands and answers (dsxt's `cmd_<seq>.json` /
+`res_<seq>.json`), a heartbeat, and its start at logon (an Interactive scheduled task: `tools/dde_desktop.ps1`
+shows it works from SSH). That is the same in every translator whose instrument software lives on a desktop, so by
+GUIDE.md section 1 it belongs in labt (dsxt's `bridge.py` / `bridge_client.py` as the start), with each translator
+giving only its verbs. **Proposed to labt's chat (2026-12-11)**; until labt has it, ftirt talks DDE directly when
+it runs in OMNIC's session (`ftirt-mcp` or the CLI started on the PC's desktop), which phases 1-3 need, and says
+what is missing when it runs elsewhere (over SSH).
+
+### 2.2 Built (2026.12.11.20, on the simulator)
+
+`dde.py`, `omnic.py`, `spa.py`, `instrument.py`, `studies.py`, `runner.py`, `profile.py`, `facility.py`: the kinds,
+limits, go-ahead and read-back above; 17 tests on the simulated OMNIC (a test per kind and per limit, the go-ahead
+before each collection, STOP during one, a busy OMNIC refused, a spectrum without a background failing with
+OMNIC's reason, a read-back that differs marked unreliable, a title that would carry a DDE command refused). The
+`.spa` reader read the P1.11 file as OMNIC wrote it (title, 29,869 points, 32 scans, 1 cm-1, Absorbance,
+background 13:30:44). Not run on Windows yet: `dde.py` is the C# of `dde_check.ps1` in Python, to check at phase 1
+(`ftirt instrument` on OMNIC's desktop). Open: the current background and the loaded experiment by DDE (names to
+find), what a stopped collection leaves, the admin's kinds (alignment, laser calibration, diagnostics, bench:
+their DDE commands to probe), the bridge (2.1). `.github/workflows/release.yml`'s client title and keywords are a
+person's edit (GUIDE.md, pitfalls).
 
 ## 3. Phases at the instrument
 

@@ -1,0 +1,94 @@
+"""spa.py: OMNIC's .spa file: what ftirt reads back after a collection (planning.md 1.3.1, P1.11).
+
+A .spa starts "Spectral Data File", the title at byte 30 (256 bytes), and a table of 16-byte entries from byte 304
+(key, then offset and size, little-endian uint32 at +2 and +6), ended by key 0. ftirt reads three keys:
+  2   the spectral header: points (uint32 at +4), first and last x (float32 at +16, +20), scans (uint32 at +36),
+      background scans (uint32 at +52)
+  3   the data: float32, one per point, from the first x to the last
+  27  the history: text (the collection's resolution, final format, background time, bench serial...)
+A short reader of these keys rather than a library's (planning.md section 2). `write` makes such a file (the
+simulator's Export, the tests).
+"""
+from __future__ import annotations
+
+import re
+import struct
+from pathlib import Path
+
+import numpy as np
+
+SIGNATURE = b"Spectral Data File"
+TABLE = 304
+
+
+def _keys(b: bytes) -> dict[int, tuple[int, int]]:
+    keys, pos = {}, TABLE
+    while pos + 10 <= len(b):
+        k = b[pos]
+        if k == 0:
+            break
+        off, size = struct.unpack("<II", b[pos + 2:pos + 10])
+        if size and off + size <= len(b):
+            keys.setdefault(k, (off, size))
+        pos += 16
+    return keys
+
+
+def read(path) -> dict:
+    """{title, points, x_first, x_last, scans, background_scans, history, resolution, final_format, background_time,
+    x, y}; ValueError when it is not a .spa or lacks its header or data."""
+    b = Path(path).read_bytes()
+    if not b.startswith(SIGNATURE):
+        raise ValueError(f"{Path(path).name} is not an OMNIC .spa file")
+    keys = _keys(b)
+    if 2 not in keys or 3 not in keys:
+        raise ValueError(f"{Path(path).name} has no spectrum (keys {sorted(keys)})")
+    h, _ = keys[2]
+    n = struct.unpack("<I", b[h + 4:h + 8])[0]
+    x0, x1 = struct.unpack("<ff", b[h + 16:h + 24])
+    scans = struct.unpack("<I", b[h + 36:h + 40])[0]
+    bkg = struct.unpack("<I", b[h + 52:h + 56])[0]
+    d, size = keys[3]
+    y = np.frombuffer(b[d:d + min(size, 4 * n)], dtype="<f4").astype(float)
+    hist = ""
+    if 27 in keys:
+        o, s = keys[27]
+        hist = b[o:o + s].decode("latin-1", "replace").replace("\x00", "").strip()
+    res = re.search(r"Resolution:\s*([0-9.]+)", hist)
+    fmt = re.search(r"Final format:\s*([^\r\n;]+)", hist)
+    bt = re.search(r"Background collected on\s*([^;\r\n]+)", hist)
+    return {"title": b[30:286].split(b"\x00", 1)[0].decode("latin-1"), "points": n,
+            "x_first": round(x0, 4), "x_last": round(x1, 4), "scans": scans, "background_scans": bkg,
+            "history": hist, "resolution": float(res.group(1)) if res else None,
+            "final_format": fmt.group(1).strip() if fmt else None,
+            "background_time": bt.group(1).strip() if bt else None,
+            "x": np.linspace(x0, x1, n), "y": y}
+
+
+def write(path, title: str, x_first: float, x_last: float, y, scans: int, background_scans: int,
+          history: str) -> Path:
+    """A .spa with the three keys ftirt reads (the simulator's Export)."""
+    y = np.asarray(y, dtype="<f4")
+    hist = history.encode("latin-1", "replace")
+    head = bytearray(140)
+    struct.pack_into("<I", head, 4, len(y))
+    struct.pack_into("<ff", head, 16, float(x_first), float(x_last))
+    struct.pack_into("<I", head, 36, int(scans))
+    struct.pack_into("<I", head, 52, int(background_scans))
+    start = TABLE + 16 * 4
+    blocks = [(2, bytes(head)), (27, hist), (3, y.tobytes())]
+    out = bytearray(start)
+    out[:len(SIGNATURE)] = SIGNATURE
+    t = title.encode("latin-1", "replace")[:255]
+    out[30:30 + len(t)] = t
+    off = start
+    for i, (k, data) in enumerate(blocks):
+        e = TABLE + 16 * i
+        out[e] = k
+        struct.pack_into("<II", out, e + 2, off, len(data))
+        off += len(data)
+    for _, data in blocks:
+        out += data
+    p = Path(path)
+    p.write_bytes(bytes(out))
+    return p

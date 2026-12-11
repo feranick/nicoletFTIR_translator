@@ -36,19 +36,24 @@ def test_a_user_runs_what_the_admin_allows(facility, monkeypatch):
     FAC.clear_cache()
     st = api.study_format()["status"]["facility"]
     assert st["mode"] == "user" and not st["allowed"]                         # no account until the admin allows it
-    assert not api.validate_request({"w": {"kind": "wait", "seconds": 1}})["ok"]
+    assert not api.validate_request({"s": {"kind": "spectrum"}})["ok"]
     pol, _ = FAC.load_policy()
     pol["users"][current_user()] = {"allowed": True}
     _as_admin(monkeypatch, pol, "test: allowed")
-    assert list(api.study_format()["format"]["kinds"]) == ["wait"]            # policy-filtered kinds
-    assert api.validate_request({"w": {"kind": "wait", "seconds": 1}})["ok"]
-    r = api.validate_request({"m": {"kind": "move", "to_mm": 1}})           # not among the default kinds
+    assert list(api.study_format()["format"]["kinds"]) == ["background", "spectrum"]     # the default kinds
+    assert api.validate_request({"s": {"kind": "spectrum"}})["ok"]
+    pol["users"][current_user()] = {"allowed": True, "kinds": ["background"]}
+    _as_admin(monkeypatch, pol, "test: backgrounds only")
+    assert list(api.study_format()["format"]["kinds"]) == ["background"]                 # policy-filtered kinds
+    r = api.validate_request({"s": {"kind": "spectrum"}})
     assert not r["ok"] and "not allowed" in " ".join(r["errors"]) and "admin" in " ".join(r["errors"])
-    pol["users"][current_user()] = {"allowed": True, "kinds": ["wait", "move"], "limits": {"move_max_mm": 1}}
-    _as_admin(monkeypatch, pol, "test: move, capped")
-    assert api.validate_request({"m": {"kind": "move", "to_mm": 1}})["ok"]
-    r = api.validate_request({"m": {"kind": "move", "to_mm": 2}})           # beyond the facility's cap
-    assert not r["ok"] and "1 mm" in " ".join(r["errors"])
+    pol["users"][current_user()] = {"allowed": True, "limits": {"scans_max": 16, "study_minutes_max": 0.5}}
+    _as_admin(monkeypatch, pol, "test: capped")
+    assert api.validate_request({"s": {"kind": "spectrum", "scans": 8}})["ok"]
+    r = api.validate_request({"s": {"kind": "spectrum", "scans": 32}})                   # over the account's scans
+    assert not r["ok"] and "16" in " ".join(r["errors"])
+    r = api.validate_request({"s": {"kind": "spectrum", "scans": 16}})                   # 51 s: over its 0.5 min
+    assert not r["ok"] and "0.5 min" in " ".join(r["errors"])
 
 
 def test_the_lock_is_the_facility_s(facility):
@@ -88,10 +93,10 @@ def test_a_paired_chat_runs_the_tools(session):
     names = [t["name"] for t in _rpc(session, "tools/list")["result"]["tools"]]
     assert names[0] == "pair" and set(mcp_server.USER_TOOLS) <= set(names)
     tok = _call(session, "pair", {"code": session.code})[1]["token"]
-    err, out = _call(session, "validate_studies", {"studies": {"w": {"kind": "wait", "seconds": 1}}}, tok)
+    err, out = _call(session, "validate_studies", {"studies": {"b": {"kind": "background"}}}, tok)
     assert not err and out["ok"]
     err, out = _call(session, "study_format", {}, tok)
-    assert not err and "wait" in out["format"]["kinds"]
+    assert not err and set(out["format"]["kinds"]) == {"background", "spectrum"}
 
 
 def test_the_client_tool_list_is_current():

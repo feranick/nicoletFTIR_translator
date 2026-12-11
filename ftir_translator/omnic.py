@@ -1,0 +1,203 @@
+"""omnic.py: OMNIC's verbs over DDE, and a simulated OMNIC that answers the same DDE items (planning.md 1.4).
+
+`Omnic` holds a port with three calls, `request(item)`, `poke(item, value)` and `execute(command)`: the DDE client
+(dde.Client, on the PC, in OMNIC's session) or `SimPort` (any computer). Every verb is one that passed at the
+instrument (2026-12-11):
+
+  busy()        MenuStatus CollectSample: Disabled while OMNIC collects (or waits in a preview, or shows a dialog)
+  settings()    Collect NumScans, Resolution (cm-1), FinalFormat, SurveyScan (= Preview data collection)
+  apply(want)   pokes each, reads each back (never while busy: OMNIC does not refuse it)
+  start(...)    [CollectSample|CollectBackground "<title>" Auto Polling], then Result Error (OK)
+  stop()        [StopCollect]: idle again within a second (P1.12)
+  export(path)  [Export "<path>"]: the selected spectrum, the format by the extension (.spa, .csv)
+"""
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+import numpy as np
+
+from lab_translator import store
+
+from . import spa
+from .dde import DDEError
+
+ITEMS = {"scans": "Collect NumScans", "resolution": "Collect Resolution", "format": "Collect FinalFormat",
+         "preview": "Collect SurveyScan"}
+FORMATS = {"absorbance": "Absorbance", "transmittance": "%Transmittance"}
+BUSY_ITEM = "MenuStatus CollectSample"
+COMMANDS = {"background": "CollectBackground", "spectrum": "CollectSample"}
+
+
+class OmnicError(RuntimeError):
+    """OMNIC refused or failed a step; the message says which and what to do."""
+
+
+def _num(v: str) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+class Omnic:
+    def __init__(self, port):
+        self.p = port
+
+    def busy(self) -> bool:
+        return self.p.request(BUSY_ITEM) != "Enabled"
+
+    def settings(self) -> dict:
+        """As OMNIC has them now: {scans, resolution, format, preview} (format in OMNIC's words)."""
+        raw = {k: self.p.request(item) for k, item in ITEMS.items()}
+        return {"scans": int(_num(raw["scans"]) or 0), "resolution": _num(raw["resolution"]),
+                "format": raw["format"], "preview": raw["preview"].upper() == "TRUE"}
+
+    @staticmethod
+    def _value(key: str, v) -> str:
+        if key == "preview":
+            return "TRUE" if v else "FALSE"
+        if key == "scans":
+            return str(int(v))
+        if key == "resolution":
+            return f"{float(v):g}"
+        return str(v)
+
+    def apply(self, want: dict) -> dict:
+        """Sets each of want's keys and reads it back: {key: {asked, read, ok}}. Refused while OMNIC is busy."""
+        if self.busy():
+            raise OmnicError("OMNIC is busy (collecting, in a preview, or a dialog is open): nothing was changed")
+        out = {}
+        for k, v in want.items():
+            self.p.poke(ITEMS[k], self._value(k, v))
+        now = self.settings()
+        for k, v in want.items():
+            got = now[k]
+            ok = abs(got - float(v)) < 1e-6 if k == "resolution" and got is not None else got == v
+            out[k] = {"asked": v, "read": got, "ok": bool(ok)}
+        return out
+
+    def _result_error(self) -> str:
+        try:
+            return self.p.request("Result Error")
+        except DDEError as ex:
+            return f"(unreadable: {ex.code})"
+
+    def start(self, what: str, title: str | None) -> None:
+        cmd = f'[{COMMANDS[what]}{f" {chr(34)}{title}{chr(34)}" if title else ""} Auto Polling]'
+        try:
+            self.p.execute(cmd)
+        except DDEError as ex:
+            raise OmnicError(f"OMNIC refused {cmd} ({ex.code}; Result Error {self._result_error()!r}): is a "
+                             "background current, and OMNIC idle with no dialog open?") from ex
+        err = self._result_error()
+        if err not in ("OK", ""):
+            raise OmnicError(f"OMNIC took {cmd} but reports {err!r}")
+
+    def stop(self) -> None:
+        self.p.execute("[StopCollect]")
+
+    def export(self, path: Path) -> Path:
+        cmd = f'[Export "{path}"]'
+        try:
+            self.p.execute(cmd)
+        except DDEError as ex:
+            raise OmnicError(f"OMNIC refused {cmd} ({ex.code}; Result Error {self._result_error()!r})") from ex
+        return Path(path)
+
+
+class SimPort:
+    """A simulated OMNIC behind the same DDE items, its state in a file (out/sim_omnic.json) so that every process
+    sees one OMNIC: a collection takes OMNIC's time divided by `speed`; with Preview on it waits for Start
+    Collection like the real one, so only StopCollect ends it (P1.10's first try)."""
+
+    def __init__(self, path: Path, speed: float = 10.0):
+        self.path, self.speed = Path(path), max(float(speed), 1e-3)
+
+    def _state(self) -> dict:
+        st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
+              "result_error": "OK", "collecting": None, "selected": None, "background": None}
+        st.update(store.read_json(self.path) or {})
+        c = st.get("collecting")
+        if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
+            st["collecting"] = None
+            if c["what"] == "spectrum":
+                st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
+            else:
+                st["background"] = {"time": c["time"], "resolution": c["resolution"], "scans": c["scans"]}
+            self._save(st)
+        return st
+
+    def _save(self, st: dict) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        store.write_json(self.path, st)
+
+    def request(self, item: str) -> str:
+        st = self._state()
+        if item == BUSY_ITEM:
+            return "Disabled" if st["collecting"] else "Enabled"
+        if item == "Result Error":
+            return st["result_error"]
+        for k, it in ITEMS.items():
+            if item == it:
+                return st[k]
+        raise DDEError(f"request {item!r}", "NOTPROCESSED")
+
+    def poke(self, item: str, value: str) -> None:
+        st = self._state()
+        for k, it in ITEMS.items():
+            if item == it:
+                st[k] = f"{float(value):.6f}" if k == "resolution" else (value.upper() if k == "preview" else value)
+                self._save(st)
+                return
+        raise DDEError(f"poke {item!r}", "NOTPROCESSED")
+
+    def execute(self, command: str) -> None:
+        st = self._state()
+        m = re.fullmatch(r'\[(CollectSample|CollectBackground)(?: "([^"]*)")?((?: \w+)*)\]', command)
+        if m:
+            if st["collecting"]:
+                raise DDEError(f"execute {command!r}", "NOTPROCESSED")
+            what = "spectrum" if m.group(1) == "CollectSample" else "background"
+            if what == "spectrum" and not st["background"]:
+                st["result_error"] = "no background"
+                self._save(st)
+                raise DDEError(f"execute {command!r}", "NOTPROCESSED")
+            scans, res = int(float(st["scans"])), float(st["resolution"])
+            secs = (5.0 + scans * 2.875 / res) / self.speed
+            st["collecting"] = {"what": what, "title": m.group(2) or what, "scans": scans, "resolution": res,
+                                "format": st["format"], "time": time.strftime("%a %b %d %H:%M:%S %Y"),
+                                "until": time.time() + secs, "preview": st["preview"] == "TRUE"}
+            st["result_error"] = "OK"
+            self._save(st)
+            return
+        if command == "[StopCollect]":
+            st["collecting"], st["result_error"] = None, "OK"
+            self._save(st)
+            return
+        m = re.fullmatch(r'\[Export "([^"]+)"\]', command)
+        if m and st["selected"]:
+            self._export(Path(m.group(1)), st["selected"], st["background"] or {})
+            st["result_error"] = "OK"
+            self._save(st)
+            return
+        st["result_error"] = "Error"
+        self._save(st)
+        raise DDEError(f"execute {command!r}", "NOTPROCESSED")
+
+    @staticmethod
+    def _export(path: Path, s: dict, bkg: dict) -> None:
+        n = int(3600 / (0.1205 * s["resolution"])) + 1
+        x = np.linspace(4000.0, 400.0, n)
+        a = sum(h * np.exp(-((x - c) / w) ** 2) for c, h, w in ((2917, 0.3, 15), (2849, 0.2, 12), (1730, 0.5, 10),
+                                                               (1465, 0.15, 8), (1170, 0.35, 20)))
+        a = a + np.random.default_rng(0).normal(0, 1e-3, n)
+        y = a if s["format"] == "Absorbance" else 100 * 10 ** (-a)
+        if path.suffix.lower() == ".csv":
+            np.savetxt(path, np.column_stack([x[::-1], y[::-1]]), fmt="%e", delimiter=",", newline="\r\n")
+            return
+        hist = (f"Collect Sample\n\t Background collected on {bkg.get('time')} (simulated);\n\t Final format:\t"
+                f"{s['format']}\n\t Resolution:\t {s['resolution']:.3f} from 400.0000 to 4000.0000\n")
+        spa.write(path, s["title"], 4000.0, 400.0, y, s["scans"], bkg.get("scans", s["scans"]), hist)

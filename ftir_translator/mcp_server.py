@@ -21,23 +21,29 @@ except ImportError:  # 1.x
     from mcp.server.fastmcp import FastMCP as _Server
     from mcp.server.fastmcp.exceptions import ToolError
 
-# TEMPLATE: what the FTIR does, the kinds, and anything the chat's LLM must never do on this instrument.
-INSTRUCTIONS = """ftirt runs studies on the FTIR (Thermo Nicolet iS5 FTIR).
+# What the FTIR does, its kinds, and what the chat's LLM must never do on it (planning.md section 2).
+INSTRUCTIONS = """ftirt collects infrared spectra on the FTIR (Thermo Nicolet iS5, OMNIC 9, an iD7 ATR accessory with a
+diamond crystal): backgrounds and sample spectra, each read back from the file OMNIC writes.
 
-Only these tools reach the instrument. Never use scripts, shell commands, UI automation or the instrument's own
-files yourself: they bypass ftirt's checks and the operator. If no tool does it, say so; do not look for a way.
+Only these tools reach the instrument. Never use scripts, shell commands, UI automation, DDE or OMNIC's own files
+yourself: they bypass ftirt's checks and the operator. If no tool does it, say so; do not look for a way.
 
-Workflow: study_format once; instrument (report its warnings); write {name: study}; validate_studies and fix every
-error (each says the fix); run_studies; study_status(request, wait_s=40) until it ends.
+Workflow: study_format once; instrument (report its warnings, and whether OMNIC is busy); write {name: study};
+validate_studies and fix every error (each says the fix); run_studies; study_status(request, wait_s=40) until it
+ends. A spectrum needs a current background: put a background first unless the person says OMNIC has one.
 
-The go-ahead: some kinds need a person to allow them first. When study_status shows awaiting_confirmation, show its
-question word for word and say where it can be answered (answer_in). Call confirm only with the person's own
-answer, never your own, and only if answer_in lists the chat. STOP: cancel, at once, whenever the person asks;
-never ask "are you sure" first.
+The go-ahead: every collection waits for a person, who places or removes the sample: when study_status shows
+awaiting_confirmation, show its question word for word and say where it can be answered (answer_in). Call confirm
+only with the person's own answer, never your own, and only if answer_in lists the chat. A request with several
+samples asks before each one. STOP: cancel, at once, whenever the person asks; never ask "are you sure" first.
+
+Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
+files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum.
 
 Limits come from the profile a person reviewed; you cannot change them. On a shared facility PC (a session paired
 through labt-client) the limits are this account's, set by the instrument's admin: a refusal says so and whom to
-ask; never suggest a way around it."""
+ask; never suggest a way around it. Alignment, laser calibration, diagnostics and bench settings are the
+instrument's admin's, never a chat's."""
 
 server = _Server("ftirt", instructions=INSTRUCTIONS)
 USER_TOOLS = ("study_format", "validate_studies", "instrument", "run_studies", "study_status", "confirm", "cancel",
@@ -71,8 +77,8 @@ def wait_cap(limit: float) -> float:
 @tool
 def study_format(kind: str = "") -> dict:
     """The study format (the kinds, their keys and an example of each), this account's limits, which kinds need a
-    person's go-ahead, and ftirt's status. Optional kind (e.g. 'wait' or 'wait,move') returns only those
-    kinds. Read it first."""
+    person's go-ahead, and ftirt's status. Optional kind (e.g. 'spectrum' or 'background,spectrum') returns
+    only those kinds. Read it first."""
     return api.study_format(kind=kind or None)
 
 

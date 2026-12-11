@@ -12,17 +12,24 @@ from lab_translator import store
 
 from . import config
 
-# TEMPLATE: the instrument's own limits and choices. Each limit here that labt's facility policy may lower is a
-# Limit in facility.py (its key, label, unit and this path in the profile).
+# The FTIR's own limits and choices (planning.md section 2). Each limit labt's facility policy may lower is a Limit in
+# facility.py. A person who knows the instrument checks them against OMNIC (its Resolution list) and sets reviewed.
 DEFAULTS = {
     "reviewed": False,                   # a person checked these values against the instrument
     "limits": {
-        "study_minutes_max": 10.0,       # the longest study
-        "move_max_mm": 5.0,              # TEMPLATE: the farthest the placeholder `move` goes (an axis, a stage)
+        "study_minutes_max": 10.0,       # the longest study (a collection)
+        "scans_max": 256,                # the most scans in one collection
+    },
+    "collect": {                         # what a study leaves unset (Nicola, 2026-12-11: 1 cm-1, 32 scans)
+        "scans": 32,
+        "resolution": 1.0,               # cm-1
+        "format": "absorbance",
+        "resolutions": [1.0, 2.0, 4.0, 8.0, 16.0],      # cm-1, as OMNIC's Resolution list offers them: to review
+        "timing": {"s_per_scan_at_1": 2.875, "overhead_s": 5.0},    # P1.10: 1:32 for 32 scans at 1 cm-1, +5 s
     },
     "operator": {
         "chat_answers": False,           # the go-ahead may be answered in the chat (confirm): a person turns it on
-        "answer_wait_min": 10.0,         # no answer to the go-ahead in this time: the request ends without moving
+        "answer_wait_min": 10.0,         # no answer to a go-ahead in this time: that collection is not made
     },
 }
 

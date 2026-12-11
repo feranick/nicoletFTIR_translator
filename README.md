@@ -5,7 +5,10 @@ ftirt checks it against the limits a person set, runs it one request at a time w
 anything moves, and reports what it read back. On a shared facility PC it runs on labt (lab_translator): each
 account's limits, usage, sessions paired from the user's own computer, the admin page.
 
-TEMPLATE: what the FTIR is, what ftirt does with it today, and what it does not do yet.
+The FTIR is a Thermo Nicolet iS5 run by OMNIC 9.13 with an iD7 ATR (diamond). ftirt drives OMNIC through OMNIC's own
+DDE interface (no macros): it collects backgrounds and sample spectra, each after a person's go-ahead, and reports
+what OMNIC's exported `.spa` says was collected. Not yet: running from SSH (the desktop-session bridge, planning.md
+2.1), the admin's alignment, laser calibration, diagnostics and bench settings.
 
 ## Install (development)
 

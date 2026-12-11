@@ -1,10 +1,11 @@
-"""A request from start to end on the simulator: validation, the runner, the go-ahead, STOP, one at a time."""
+"""A request from start to end on the simulated OMNIC: validation, the go-ahead before each collection, the
+collection and its read-back, STOP, OMNIC's settings put back, one request at a time."""
 import json
 from pathlib import Path
 
 from lab_translator.lock import InstrumentLock
 
-from ftir_translator import api, cli, config
+from ftir_translator import api, cli, config, instrument, omnic, spa
 from conftest import until
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "studies.json"
@@ -15,81 +16,169 @@ def ended(req):
         api.study_status(req))
 
 
-def asked(req):
-    return lambda: api.study_status(req).get("awaiting_confirmation")
+def asked(req, not_id=None):
+    return lambda: (lambda q: q if q and q["question_id"] != not_id else None)(
+        api.study_status(req).get("awaiting_confirmation"))
+
+
+def sim():
+    return instrument.Simulated().omnic()
+
+
+def answer_each(req, answers):
+    """Answers each go-ahead in turn (the person's answers, given in the chat where the profile allows it)."""
+    last = None
+    for a in answers:
+        q = until(asked(req, last))
+        assert api.confirm(req, a, q["question_id"])["ok"]
+        last = q["question_id"]
 
 
 def test_validation_says_the_fix():
     assert api.validate_request(json.loads(EXAMPLES.read_text()))["ok"]
-    v = api.validate_request({"a": {"kind": "wait", "seconds": 0}, "b": {"kind": "move", "to_mm": 99},
-                              "c": {"kind": "jump"}, "d": {"kind": "wait", "seconds": 1, "speed": 2}})
+    v = api.validate_request({"a": {"kind": "spectrum", "scans": 0}, "b": {"kind": "background", "resolution": 3},
+                              "c": {"kind": "map"}, "d": {"kind": "spectrum", "speed": 2},
+                              "e": {"kind": "spectrum", "title": 'x"]; [Export "c:\\a.spa'},
+                              "f": {"kind": "spectrum", "format": "reflectance"},
+                              "g": {"kind": "spectrum", "scans": 999}, "h": {"kind": "spectrum", "scans": 256}})
     assert not v["ok"]
     text = " ".join(v["errors"])
-    for part in ("a: seconds", "b: to_mm 99 is beyond", "c: kind 'jump'", "d: unknown keys speed"):
-        assert part in text
+    for part in ("a: scans: a whole number", "b: resolution 3: one of 1, 2, 4, 8, 16", "c: kind 'map'",
+                 "d: unknown keys speed", "e: title", "without quotes, brackets, semicolons", "f: format",
+                 "g: scans 999 is over 256", "h: about 12.3 min is over the longest study (10 min)"):
+        assert part in text, part
     assert not api.validate_request({})["ok"]
+    est = api.validate_request({"s": {"kind": "spectrum"}})["studies"]["s"]["estimate_s"]
+    assert est == 97.0                                                  # OMNIC's 1:32 + 5 s at 32 scans, 1 cm-1
 
 
-def test_a_request_runs_and_lets_go():
-    r = api.run_studies({"w": {"kind": "wait", "seconds": 0.2}}, wait_s=0, inline=True)
-    assert r["ok"] and r["started"]
+def test_a_background_then_a_spectrum_each_after_its_go_ahead(chat_answers):
+    o = sim()
+    assert o.settings() == {"scans": 32, "resolution": 1.0, "format": "Absorbance", "preview": True}
+    r = api.run_studies({"bkg": {"kind": "background"},
+                         "film": {"kind": "spectrum", "title": "PET film", "scans": 16, "resolution": 4,
+                                  "format": "transmittance"}}, wait_s=0, inline=True)
+    q1 = until(asked(r["request"]))
+    assert "background" in q1["question"] and "clean and empty" in q1["question"]
+    assert api.confirm(r["request"], "yes", q1["question_id"])["ok"]
+    q2 = until(asked(r["request"], q1["question_id"]))                  # a go-ahead of its own for the sample
+    assert '"PET film"' in q2["question"] and "16 scans at 4 cm-1" in q2["question"]
+    assert api.confirm(r["request"], "yes", q2["question_id"])["ok"]
     st = until(ended(r["request"]))
-    assert st["state"] == "finished" and st["results"]["w"]["complete"]
-    assert InstrumentLock(config.lock_path()).holder() is None
-    assert api.jobs()["requests"][0]["request"] == r["request"]
+    assert st["state"] == "finished", st
+    film = st["results"]["film"]
+    assert film["complete"] and film["reliable"], film
+    assert film["file"]["title"] == "PET film" and film["file"]["scans"] == 16
+    assert film["file"]["resolution"] == 4.0 and film["file"]["final_format"] == "%Transmittance"
+    assert film["settings"]["preview"] is False                         # Preview off while it collected
+    folder = api.STORE.find(r["request"])
+    assert spa.read(folder / film["files"]["spa"])["title"] == "PET film"
+    assert (folder / film["files"]["csv"]).read_text().count("\n") == film["file"]["points"]
+    assert st["restored"] == {"scans": 32, "resolution": 1.0, "format": "Absorbance", "preview": True}
+    assert o.settings()["preview"] is True and set(st["go_ahead"]) == {"bkg", "film"}
 
 
-def test_the_go_ahead_yes_moves_and_puts_back(chat_answers):
-    r = api.run_studies({"m": {"kind": "move", "to_mm": 1.5}}, wait_s=0, inline=True)
-    q = until(asked(r["request"]))
-    assert "1.5 mm" in q["question"] and any("chat" in w for w in q["answer_in"])
-    assert not api.confirm(r["request"], "yes", "nope")["ok"]                 # another question's answer: refused
-    assert api.confirm(r["request"], "yes", q["question_id"])["ok"]
+def test_no_skips_that_collection_only(chat_answers):
+    r = api.run_studies({"bkg": {"kind": "background"}, "a": {"kind": "spectrum"}, "b": {"kind": "spectrum"}},
+                        wait_s=0, inline=True)
+    answer_each(r["request"], ["yes", "no", "yes"])
     st = until(ended(r["request"]))
-    assert st["state"] == "finished" and st["results"]["m"]["position_mm"] == 1.5
-    assert st["restored"]["position_mm"] == 0.0 and st["go_ahead"]["answer"] == "yes"
+    assert st["state"] == "finished"
+    assert st["results"]["a"]["skipped"] == "the person said no" and st["results"]["b"]["complete"]
 
 
-def test_the_go_ahead_no_skips_and_the_chat_answers_only_if_allowed():
-    r = api.run_studies({"w": {"kind": "wait", "seconds": 0.1}, "m": {"kind": "move", "to_mm": 1}}, wait_s=0,
-                        inline=True)
+def test_the_chat_answers_only_if_allowed():
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
     q = until(asked(r["request"]))
-    refused = api.confirm(r["request"], "yes", q["question_id"])               # chat answers are off by default
+    refused = api.confirm(r["request"], "yes", q["question_id"])                # chat answers are off by default
     assert not refused["ok"] and "off on this instrument" in refused["errors"][0]
-    assert cli.main(["confirm", r["request"], "no"]) == 0                      # the person, at the PC
+    assert cli.main(["confirm", r["request"], "no"]) == 0                       # the person, at the PC
     st = until(ended(r["request"]))
-    assert st["state"] == "finished" and st["results"]["w"]["complete"]
-    assert st["results"]["m"]["skipped"] == "the person said no"
+    assert st["results"]["bkg"]["skipped"] == "the person said no"
 
 
-def test_stop_ends_it_at_once():
-    r = api.run_studies({"long": {"kind": "wait", "seconds": 60}}, wait_s=0, inline=True)
-    until(lambda: api.study_status(r["request"])["state"] == "running")
+def test_a_spectrum_without_a_background_fails_saying_so(chat_answers):
+    r = api.run_studies({"s": {"kind": "spectrum"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "failed" and "background" in st["results"]["s"]["error"]
+    assert st["restored"]["preview"] is True
+
+
+def test_stop_during_a_collection(chat_answers, monkeypatch):
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "2")                                  # 97 s in about 48 s
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    until(lambda: sim().busy())
     assert api.cancel(r["request"], by="test")["ok"]
-    st = until(ended(r["request"]), timeout=5)
-    assert st["state"] == "stopped" and st["stopped_from"] == "test" and not st["results"]["long"]["complete"]
+    st = until(ended(r["request"]), timeout=10)
+    assert st["state"] == "stopped" and st["stopped_from"] == "test" and not st["results"]["bkg"]["complete"]
+    assert not sim().busy() and st["restored"]["preview"] is True
+
+
+def test_a_busy_omnic_is_refused():
+    o = sim()
+    o.start("background", None)                                         # Preview on: it waits, as OMNIC does
+    assert o.busy()
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    st = until(ended(r["request"]))
+    assert st["state"] == "refused" and "busy" in st["error"]
+    o.stop()
+
+
+def test_a_spectrum_that_differs_from_what_was_asked_is_unreliable(tmp_path):
+    class Fake:
+        def export(self, path):
+            if path.suffix == ".spa":
+                spa.write(path, "old one", 4000, 400, [0.0] * 10, 64, 64,
+                          "Collect Sample\n\t Final format:\tAbsorbance\n\t Resolution:\t 4.000 from 400 to 4000\n")
+            else:
+                path.write_text("")
+    out = instrument.FTIR()._read_back(Fake(), {"title": "new", "scans": 32, "resolution": 1.0,
+                                               "format": "absorbance"}, tmp_path, "s")
+    assert not out["reliable"]
+    why = " ".join(out["unreliable_because"])
+    assert "titled 'old one'" in why and "64 scans in the file, 32 asked" in why and "resolution 4" in why
 
 
 def test_one_request_at_a_time():
     lk = InstrumentLock(config.lock_path())
     assert lk.take("someone_else") is None
     try:
-        r = api.run_studies({"w": {"kind": "wait", "seconds": 0.1}}, wait_s=0, inline=True)
+        r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
         assert not r["ok"] and "busy with request someone_else" in r["errors"][0]
     finally:
         lk.release("someone_else")
 
 
 def test_the_runner_in_its_own_process():
-    r = api.run_studies({"w": {"kind": "wait", "seconds": 0.2}}, wait_s=0)
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0)
     assert r["ok"] and "detached" in r["runner"]
+    q = until(asked(r["request"]), timeout=60)
+    assert cli.main(["confirm", r["request"], "yes"]) == 0
     st = until(ended(r["request"]), timeout=60)
-    assert st["state"] == "finished", st
+    assert st["state"] == "finished" and st["results"]["bkg"]["complete"], st
+    assert q["question_id"]
 
 
 def test_the_command_line(capsys):
     assert cli.main(["validate", str(EXAMPLES)]) == 0
-    assert cli.main(["profile", "set", "limits.move_max_mm", "1"]) == 0
-    assert cli.main(["validate", str(EXAMPLES)]) == 1                          # 1.5 mm is now too far
+    assert cli.main(["profile", "set", "limits.scans_max", "16"]) == 0
+    assert cli.main(["validate", str(EXAMPLES)]) == 1                          # 32 scans are now too many
     capsys.readouterr()
     assert cli.main(["status"]) == 0 and '"ftirt"' in capsys.readouterr().out
+
+
+def test_the_simulator_waits_in_preview_like_omnic():
+    o = sim()
+    o.p.execute('[CollectBackground "b" Auto Polling]')                 # Preview on (OMNIC's default here)
+    assert o.busy() and o.busy()                                        # it would wait for Start Collection
+    o.stop()
+    assert not o.busy()
+    assert omnic.Omnic._value("preview", False) == "FALSE"
+
+
+def test_omnic_by_dde_says_why_it_cannot_be_reached_here(monkeypatch):
+    monkeypatch.setenv("FTIRT_MODE", "instrument")
+    st = instrument.connect().status()                  # not Windows here (or OMNIC not running): no crash
+    assert st["reachable"] is False and "DDE" in st["why"]

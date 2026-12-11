@@ -8,6 +8,7 @@
 | FTIRT_PROFILE | the machine profile (a person reviews it) | $HOME/profile.json; on a facility PC, the facility's |
 | FTIRT_FACILITY | the facility folder (labt: policy, usage, the shared profile and lock) | %ProgramData%\\ftirt on Windows |
 | FTIRT_ACCESS | `user`: this process is a facility user whatever its account (an admin's test entry; labt reads it) | unset |
+| FTIRT_SIM_SPEED | how much faster than OMNIC the simulator collects | 10 |
 """
 from __future__ import annotations
 
@@ -31,6 +32,13 @@ def mode() -> str:
 
 def simulated() -> bool:
     return mode() == "sim"
+
+
+def sim_speed() -> float:
+    try:
+        return max(float(os.environ.get("FTIRT_SIM_SPEED", "10")), 1e-3)
+    except ValueError:
+        return 10.0
 
 
 def home() -> Path:

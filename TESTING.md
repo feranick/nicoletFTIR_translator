@@ -14,7 +14,7 @@ The bridge runs at the PC throughout (`ftirt bridge start`): DDE does not cross 
 | A1 | At the PC: `ftirt instrument` | reachable, not busy; scans, resolution, format, preview as Expt Set's Collect tab shows them | passed 15:35 (`planning.md` section 3, "First read") |
 | A2 | `dde_check.ps1 -Items` on the Bench group | the values of Expt Set's Bench tab | passed 15:41 (section 2.0); the Bench tab at 16:57 shows the same (DTGS KBr, KBr, IR, gain 1, velocity 0.4747, aperture 100, 4000-400) |
 | A3 | Over SSH: `ssh <user>@<pc> "<py> -m ftir_translator.cli instrument"` | the same as A1, through the bridge (SSH is session 0) | passed 16:17 (section 3, "the bridge on the PC") |
-| A4 | OMNIC closed: `ftirt instrument` | not reachable, and why; nothing started (a status read never starts OMNIC) | **to run** |
+| A4 | OMNIC closed: `ftirt instrument` | not reachable, and why; nothing started (a status read never starts OMNIC) | passed 17:41 (the reason says POSTMSG_FAILED: to say OMNIC is not running) |
 
 ## Phase 2: settings without a collection (passed)
 
@@ -33,7 +33,7 @@ The bridge runs at the PC throughout (`ftirt bridge start`): DDE does not cross 
 | C3 | OMNIC closed, then a request | ftirt starts OMNIC, reports its start-up dialog (Smart Accessory Change) until a person answers it, then collects | passed 15:58 (section 2.1b) |
 | C4 | The checks: a background with the film on, then a clean one and a spectrum; a spectrum with nothing on the crystal | the film background flagged (`background_change` over 0.02), the clean one the new reference, the PET spectrum reliable; the empty spectrum flagged flat | passed 16:43 `20261211_164302_517_6f95`, 16:51 `20261211_165111_551_233c`; flat 16:22 `20261211_162246_210_f16a` |
 | C5 | STOP during a collection: `ftirt cancel <request>` about 30 s into a spectrum | OMNIC idle within seconds (`[StopCollect]`), the request `stopped`, the set-up put back; what OMNIC keeps of a stopped collection noted | passed 17:26 from the chat, `20261211_172447_746_c9e6` (the partial stays, selected); **the next spectrum failed to export** (17:29): .39 |
-| C6 | After C5, another spectrum; then Window1 | exported, its own title, `reliable`; no backgrounds left in Window1 | **to run** (.39) |
+| C6 | After C5, another spectrum; then Window1 | exported, its own title, `reliable`; no backgrounds left in Window1 | **failed with .39** 17:51 (`20261211_174913_145_67c1`): the new collection went into the stopped spectrum's place; to fix |
 
 ## Phase 4: a chat in single mode, over SSH (2026.12.11.37, .38)
 
@@ -53,6 +53,8 @@ The Claude app on the Mac starts `ftirt-mcp` on the PC over SSH, as for dsxt, ls
 | D5 | Ask for the study format, then a request that breaks a rule (a title with `"`, 512 scans) | the kinds and limits; the request refused with the reasons |
 | D6 | Ask for a background and a PET spectrum; answer each go-ahead at the PC (`ftirt confirm`, or the chat if `operator.chat_answers` is on); for C5, ask the chat to stop the spectrum about 30 s in | the chat reports the questions and the results, the warnings in words; STOP as C5 |
 | D7 | OMNIC closed, then a request from the chat | as C3, the start-up dialog reported in the chat |
+
+D7 **passed** 17:41-17:48 (.39, `20261211_174138_920_b9e4`); A4 passed at 17:41 (the reason's wording to improve).
 
 ## Phase 5: the facility (step 9)
 

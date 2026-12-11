@@ -615,3 +615,19 @@ next, from that chat.
 - Seen in Window1: the spectra titled "PET film" today are not all one material. 17:21's is polyethylene (CH2 at
   2915/2848, 1472/1463, 730/719; no carbonyl); the first, 15:58, is something else (broad 3300, strong near 1030).
   The ATR sees only the side touching the crystal.
+
+**.39 at the instrument, 2026-12-11 17:41-17:52** (from the chat):
+- **D7 passed**, `20261211_174138_920_b9e4`: OMNIC closed; a status read said not reachable (the reason is the
+  bridge's stale conversation, "DDE error POSTMSG_FAILED": to say "OMNIC is not running"; A4 passed otherwise);
+  the request started OMNIC and reported "Smart Accessory Change" until Nicola answered it; background (0.011
+  against the 17:19 reference: the largest clean change yet, under 0.02), then "film D7": `[Display]`, then Export,
+  its own title, reliable, range 0.422. **In the normal case `[Display]` shows the spectrum once** (Window1: "film D7"
+  once).
+- **C6 failed again**: STOP 40.3 s into "C6 to stop" (`20261211_174816_824_dbf2`), then "C6 after stop"
+  (`20261211_174913_145_67c1`): collected 96 s, `[Display]` accepted, `[Export]` refused (no spectrum selected).
+  OMNIC then: Window2 (new, empty) active; Window1 holds one background (17:43:24), "film D7", and **"C6 to stop" as
+  a whole spectrum; no "C6 after stop"**. So after `[StopCollect]` OMNIC's next collection goes into the stopped
+  spectrum's place under its old title (17:35's "PET film STOP test": 32 scans in its header, noise between 13 and
+  32 scans') and leaves a new empty window active. `[StopCollect]` leaves OMNIC's collection open (its Collect Sample
+  window showed Pause, 13/32), not ended. To find: how OMNIC ends a stopped collection (the GUI's Stop, a DDE
+  command), or what ftirt does after a STOP so that the next collection is a new spectrum.

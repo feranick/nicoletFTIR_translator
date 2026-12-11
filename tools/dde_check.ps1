@@ -14,7 +14,7 @@
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Export C:\Users\<you>\ftir_probe\p1_11.csv
 #       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
 #   -Exec "<command>": any other OMNIC DDE command, after you type `go`; a CollectSample or CollectBackground is
-#       watched as with -Collect. Through -File, double quotes inside it are lost: use titles without spaces.
+#       watched as with -Collect; so is AutoTune (alignment), whose progress shows in Result Current. Through -File, double quotes inside it are lost: use titles without spaces.
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Poll 120 [-OneConv]
 #       Read only: MenuStatus CollectSample and Result Current every 0.5 s for that many seconds, each call logged to
 #       ~/ftir_probe/<time>_poll.log as it is made. Without -OneConv a conversation per request (as -Collect's watch
@@ -220,7 +220,7 @@ if ($Poll -gt 0) {
     $t0 = Get-Date
     "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000, [bool]$AnsiExec) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
     "  Result Error: " + (Get-Omnic "Result Error") + "   (where OMNIC keeps a command's error: Macros\Basic guide, ch. 9)"
-    if ($Collect -or $cmd -match 'Collect(Sample|Background)') {
+    if ($Collect -or $cmd -match 'Collect(Sample|Background)|AutoTune') {
         # every poll goes to a log file as it happens (a crash still leaves the last call there), and a line is
         # printed at each change and every 5 s
         $logDir = Join-Path $HOME "ftir_probe"
@@ -236,8 +236,9 @@ if ($Poll -gt 0) {
             $st = [OmnicDde]::Get("MenuStatus CollectSample")
             Add-Content -Path $logFile -Value ("{0:N1} s  MenuStatus {1}; request Result Error" -f $el, $st)
             $rc = [OmnicDde]::Get("Result Error")
-            Add-Content -Path $logFile -Value ("{0:N1} s  Result Error {1}" -f $el, $rc)
-            $now = "MenuStatus $st   Result Error $rc"
+            $cur = [OmnicDde]::Get("Result Current")
+            Add-Content -Path $logFile -Value ("{0:N1} s  Result Error {1}; Result Current {2}" -f $el, $rc, $cur)
+            $now = "MenuStatus $st   Result Error $rc   Result Current $cur"
             if ($now -ne $last -or $el - $lastShown -ge 5) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now; $lastShown = $el }
             if ($st -eq "= 'Disabled'") { $busy = $true }
             elseif ($busy -and $st -eq "= 'Enabled'") { "{0,7:N1} s  the collection ended" -f $el; break }

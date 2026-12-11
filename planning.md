@@ -380,6 +380,18 @@ Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
   rather than spectrochempy's `read_omnic`, whose dependencies would weigh on the installer for three keys (Nicola's
   rule allows dropping a heavy library where its size is not worth it).
 
+### 2.0 The admin's part: what OMNIC offers (read only, 2026-12-11 15:41, `dde_check.ps1 -Items`, pid 4720)
+
+- **Commands this OMNIC has** (MenuStatus answers `Enabled`): `AutoTune` (alignment: Result Current ends "Auto
+  alignment complete" or "Auto alignment stopped"; the DDE manual says Collect NumScans 1 first), `StartBenchAlign`,
+  `LaserAdjustment`, `RestartServo`, `ExperimentSetup`, `GtDetector`, `GtBeamsplitter`; **not** `ResetBench`.
+  Their syntax beyond AutoTune's is not in the copy of the manual read.
+- **Bench settings, read by DDE**: Gain `1.000000`, Aperture `100.000000`, Velocity `0.474700`, Source `IR`,
+  BeamSplitter `KBr`, BeamPath `FrontMain`, ADC `24`, HighCutoff `4000.000000`, LowCutoff `400.000000`,
+  BidirectionalScan `0`, RapidScanState `0`, Detector `DTGS KBr`.
+- Next, each with Nicola's yes and a person at the PC: `AutoTune` (NumScans 1, then put back), watched by
+  `dde_check.ps1 -Exec "[AutoTune Polling]"`; the Diagnostic tab's readouts to name; then the others.
+
 ### 2.1 For labt: the desktop-session bridge
 
 ftirt needs what dsxt built for itself: a process in the instrument software's desktop session (DDE, like UI

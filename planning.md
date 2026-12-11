@@ -259,7 +259,11 @@ But both files are **identical and empty**: 560 bytes, "Spectral Data File" head
 the chat). **With a file name alone, `SaveParameters` saves no parameter group**, so the loads changed nothing:
 Preview stayed unticked from the manual untick. `Result Current` read `None` after each command (it had read
 `Error` after the refused ones). The groups (Collect, Bench, Search, Series in the DDE manual; "the groups you
-select" in Macros\Basic's Open Experiment task) are to name in the command: next test with `Collect Bench`. Next: the same command with Preview off, each poll logged to a file.
+select" in Macros\Basic's Open Experiment task) are to name in the command: next test with `Collect Bench`. **14:37: `[SaveParameters <file> Collect Bench]`: `ok`, `Result Error`
+= `OK` (the clean answer to look for), but the files are again 560 bytes, both**: the groups are named otherwise, or
+this command is not the one behind OMNIC's *Save Experiment As*. Next: ask OMNIC which experiment commands it knows
+(MenuStatus has an entry per command, harmless to read) and try names for Preview's parameter; and the real `.exp`'s
+size in `c:\my documents\omnic\param`. Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

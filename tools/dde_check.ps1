@@ -3,7 +3,7 @@
 # PowerShell started the same way as OMNIC (as administrator only if OMNIC is). planning.md 1.3 says what counts as
 # passed. Save it as a file and run it (a pasted script runs line by line):
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1
-#       P1.3, read only: the session's DDE servers and a few Collect items (or -Items "Collect NumScans","...")
+#       P1.3, read only: the session's DDE servers and a few Collect items (or -Items "Collect NumScans;Collect Resolution")
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Item "Collect NumScans" -Value 8
 #       P1.4: reads the item, sets it after you type `set`, reads it back, puts the first value back, reads that.
 #       A setting only: nothing is collected or run.
@@ -169,6 +169,7 @@ public static class OmnicDde {
 '@
 }
 
+$Items = @($Items | ForEach-Object { $_ -split ';' } | Where-Object { $_ })      # -Items "a;b;c" through -File
 if (-not [OmnicDde]::Init()) { "DdeInitialize failed"; return }
 $me = Get-Process -Id $PID
 "This PowerShell: session $($me.SessionId), $([IntPtr]::Size * 8)-bit, $((Get-Date).ToString('s'))"

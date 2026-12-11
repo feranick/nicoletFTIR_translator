@@ -488,3 +488,12 @@ background 16:08:15 (ftirt's, minutes before); absorbance 0.011-0.222 (the sampl
 aheads waited 381.7 s and 204.5 s (a person at the PC); 885 s in all. **The whole path works on the instrument**:
 start, go-ahead per collection, collection, read-back, restore. The phases (step 8) to write and run through the
 bridge next.
+
+**The bridge on the iS5's PC, 2026-12-11 16:14-16:17** (2026.12.11.27-.29): `ftirt bridge start` from a desktop
+PowerShell registered and started the task "ftirt bridge" (Running for WIN\ferralis; `pythonw -m
+ftir_translator.cli bridge`, folder `C:\Users\ferralis\ftirt\bridge`); `ftirt instrument` on the desktop answered
+through it (`bridge.log`: `status ok 0.01s from brkrspc-ftir`); **over SSH from Nicola's Mac**
+(`ssh ferralis@brkrspc-ftir ...\Python314\Scripts\ftirt.exe instrument`): **`reachable: true`**, OMNIC's settings
+read: what P1.2 could not do. Over SSH `ftirt` is not on the PATH (pip's Python314\Scripts is on the desktop's only):
+the full path, or that folder on the account's PATH, until the installer (step 9) puts the commands on the
+machine's PATH.

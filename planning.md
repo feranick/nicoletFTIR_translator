@@ -407,3 +407,9 @@ person's edit (GUIDE.md, pitfalls).
 ## 3. Phases at the instrument
 
 TEMPLATE: each phase written down before it is run (GUIDE.md, section 7).
+
+**First read, 2026-12-11 15:35** (before the phases were written): `ftirt instrument` (2026.12.11.20, a `.venv` of
+Python 3.14 on the FTIR PC, in OMNIC's desktop session): `reachable: true`, not simulated, `busy: false`, settings
+32 scans, 1.0 cm-1, `%Transmittance`, Preview on (OMNIC in "Default - Transmission" since its restart). **`dde.py`
+works on Windows at its first run.** On this PC PowerShell runs no scripts (`.venv\Scripts\activate` refused):
+the environment's programs are called by their path.

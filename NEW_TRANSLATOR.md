@@ -220,7 +220,9 @@ automation; dsxt is also the reference for using labt). One chat per translator:
 - [x] 5. First push; the tests workflow green on Linux and Windows
 - [x] 6. The instrument's documents in the repository; `planning.md` section 1; probes run at the instrument
   (2026-12-11: OMNIC 9.13 driven by its own DDE, probes P1.2-P1.13 passed; `planning.md` 1.3.1 and 1.4)
-- [ ] 7. Every `TEMPLATE:` place done; a test per kind and per limit; the client's tool list current
+- [x] 7. Every `TEMPLATE:` place done; a test per kind and per limit; the client's tool list current
+  (2026.12.11.20-.21: kinds `background` and `spectrum`, 17 tests; left for steps 8-9: `planning.md` section 3,
+  the installer's job in `release.yml`)
 - [ ] 8. Phases 1-5 passed at the instrument, each recorded
 - [ ] 9. The installer; `<tool> admin init` on the instrument PC; a session paired from a user's computer
 - [ ] 10. First release tagged; `labt-client-<tool>` on the release

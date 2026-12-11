@@ -7,10 +7,19 @@
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Item "Collect NumScans" -Value 8
 #       P1.4: reads the item, sets it after you type `set`, reads it back, puts the first value back, reads that.
 #       A setting only: nothing is collected or run.
+#   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Collect "ftirt P1.10" [-Watch 180] [-StopAfter S]
+#       P1.10 / P1.12: COLLECTS A SAMPLE SPECTRUM (a person at the PC, the sample in place) after you type `go`:
+#       [CollectSample "<title>" Auto Polling], then MenuStatus CollectSample and Result Current watched until the
+#       collection ends (or -Watch seconds); with -StopAfter, [StopCollect] is sent that many seconds in.
+#   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Export C:\Users\<you>\ftir_probe\p1_11.csv
+#       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
+#   -Exec "<command>": any other OMNIC DDE command, after you type `go` (careful with quotes inside it).
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
                            "Collect NumDataPts", "MenuStatus CollectSample"),
-      [string]$Item, [string]$Value)
+      [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
+      [double]$Watch = 180, [double]$StopAfter = 0)
 
+if (-not ("OmnicDde" -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -102,8 +111,19 @@ public static class OmnicDde {
         DdeDisconnect(conv);
         return v;
     }
+    public static string Execute(string svc, string topic, string command, uint timeoutMs) {
+        IntPtr conv = DdeConnect(id, Hsz(svc), Hsz(topic), IntPtr.Zero);
+        if (conv == IntPtr.Zero) return "no conversation (" + Err() + ")";
+        byte[] data = Encoding.Default.GetBytes(command + "\0");
+        uint res;
+        IntPtr h = DdeClientTransaction(data, (uint)data.Length, conv, IntPtr.Zero, 1, 0x4050, timeoutMs, out res);   // XTYP_EXECUTE
+        string v = h == IntPtr.Zero ? "refused (" + Err() + ")" : "ok";
+        DdeDisconnect(conv);
+        return v;
+    }
 }
 '@
+}
 
 if (-not [OmnicDde]::Init()) { "DdeInitialize failed"; return }
 $me = Get-Process -Id $PID
@@ -111,7 +131,38 @@ $me = Get-Process -Id $PID
 $om = Get-Process omnic32 -ErrorAction SilentlyContinue
 if ($om) { $om | ForEach-Object { "OMNIC: omnic32.exe pid $($_.Id), session $($_.SessionId), $($_.MainWindowTitle)" } } else { "OMNIC: omnic32.exe is not running in any session this account can see" }
 
-if ($Item) {
+function Get-Omnic([string]$i) { [OmnicDde]::Request("OMNIC", "Spectra", $i) }
+
+if ($Collect -or $Export -or $Exec) {
+    if ($Collect) { $cmd = "[CollectSample `"$Collect`" Auto Polling]" }
+    elseif ($Export) { $cmd = "[Export `"$Export`"]" }
+    else { $cmd = $Exec }
+    $idle = Get-Omnic "MenuStatus CollectSample"
+    ""; "  MenuStatus CollectSample before: $idle"
+    if ($idle -ne "= 'Enabled'") { "OMNIC is not idle (or does not answer): nothing sent"; [OmnicDde]::Done(); return }
+    if ((Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
+    $t0 = Get-Date
+    "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
+    "  Result Current: " + (Get-Omnic "Result Current")
+    if ($Collect) {
+        $last = ""; $busy = $false; $stopped = $false
+        while (((Get-Date) - $t0).TotalSeconds -lt $Watch) {
+            $el = ((Get-Date) - $t0).TotalSeconds
+            $st = Get-Omnic "MenuStatus CollectSample"
+            $now = "MenuStatus $st   Result Current " + (Get-Omnic "Result Current")
+            if ($now -ne $last) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now }
+            if ($st -eq "= 'Disabled'") { $busy = $true }
+            elseif ($busy -and $st -eq "= 'Enabled'") { "{0,7:N1} s  the collection ended" -f $el; break }
+            if ($StopAfter -gt 0 -and -not $stopped -and $el -ge $StopAfter) {
+                $ts = Get-Date
+                "{0,7:N1} s  StopCollect: {1} ({2:N2} s)" -f $el, [OmnicDde]::Execute("OMNIC", "Spectra", "[StopCollect]", 10000), ((Get-Date) - $ts).TotalSeconds
+                $stopped = $true
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $busy) { "  MenuStatus never read Disabled: the collection may not have started (a dialog in OMNIC?)" }
+    }
+} elseif ($Item) {
     if (-not $Value) { "give -Value with -Item"; [OmnicDde]::Done(); return }
     $before = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
     ""; "  $Item before: $before"

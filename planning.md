@@ -76,12 +76,15 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | P1.1 | `session`: the Thermo software installed (versions, folders) and running, its session, pywin32 | OMNIC and Macros\Basic versions named; OMNIC's session known |
 | P1.2 | `session` over SSH | it names the session a chat over SSH runs in, against OMNIC's |
 | P1.3 **passed** | `tools/dde_check.ps1` (PowerShell, nothing to install; or `dde-read`): the DDE servers of OMNIC's session, OMNIC's `System` topic, the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
-| P1.4 | `dde-set --item "Collect NumScans" --value 8` (if P1.3 answered) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
+| P1.4 **passed** | `dde_check.ps1 -Item "Collect NumScans" -Value 8` (or `dde-set`) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
 | P1.5 | `menus`: OMNIC's windows and menu bar, every item's command id and state | the macro's item is listed with its id; Collect's items are named |
 | P1.6 | `invoke "<message macro's label>" --seconds 20` | the message appears; the probe sees its dialog open and close; `post.sent` true |
 | P1.7 | `invoke "<ATR collect macro's label>" --seconds 300 --watch-dir <.spa folder>`, sample on the crystal, a person at the PC; then `menus` while a collection started in OMNIC runs | a new `.spa`; every prompt that opened is named with its time; whether the Collect menu's state changes from outside (Q8) |
 | P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
-| P1.9 | STOP (to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
+| P1.10 | `dde_check.ps1 -Collect "ftirt P1.10"`, a fresh background collected by hand first, the sample in place, a person at the PC: `[CollectSample "<title>" Auto Polling]`, then `MenuStatus CollectSample` and `Result Current` watched | the collection starts with no dialog (Auto; Preview off or skipped), MenuStatus reads Disabled while it runs and Enabled at its end, a new spectrum titled "ftirt P1.10" in OMNIC; the time it took |
+| P1.11 | `dde_check.ps1 -Export <folder>\p1_11.csv`, then `.spa` | the files are written and hold the spectrum; what the `.spa`'s header holds (Q6) |
+| P1.12 | `dde_check.ps1 -Collect "ftirt P1.12" -StopAfter 5` | `StopCollect` ends the collection within seconds; MenuStatus back to Enabled; what OMNIC keeps of the stopped spectrum; no dialog left open |
+| P1.9 | STOP (route B only; to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
 
 ### 1.3.1 Results
 
@@ -101,6 +104,12 @@ topic: `NO_CONV_ESTABLISHED`). Requests on `OMNIC | Spectra`, OMNIC idle:
 
 To check against Experiment Setup (Q5). Pasted, the script ran line by line (its `else` on a line of its own failed,
 harmlessly); from 2026.12.11.5 it is run as a file, and `-Item -Value` does P1.4.
+
+**P1.3 again and P1.4, 2026-12-11 12:43, `dde_check.ps1` (2026.12.11.5) run as a file** from a non-administrator
+PowerShell in `C:\Users\ferralis`, session 8: the same servers and values as above. P1.4 on `Collect NumScans`: `32`
+read, `8` poked (`ok`), read back `8`, `32` poked back (`ok`), read back `32`: **read-back and put-back exact**, so
+settings set by DDE are read back by DDE (Experiment Setup to look at as well). The poke from a non-elevated
+PowerShell reached OMNIC: OMNIC runs at the same level (Q4: no elevation needed for the bridge).
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

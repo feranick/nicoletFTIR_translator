@@ -366,6 +366,9 @@ Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
 - **The go-ahead is asked before every collection**, not once per request: one sample on the crystal at a time, so a
   request with two samples needs a person between them (my reading of Nicola's "yes"; once per request is a small
   change if he meant that). The question names the study, its title, scans, resolution and time.
+- **Resolutions: 0.8, 1, 2, 4, 8, 16, 32 cm-1**, OMNIC's Resolution list on this iS5 (Nicola's screenshot,
+  2026-12-11 15:56). Expt Set's Collect tab showed what `ftirt instrument` read (32 scans, 1, %Transmittance, Preview
+  on; Default experiment): phase 1's first check.
 - **Defaults: resolution 1 cm-1, 32 scans** (the facility's iD7 experiment), format Absorbance; the profile holds
   them, with the resolutions allowed and the most scans. The admin may lower per account: the longest study, the
   most scans (labt `Limit`s).

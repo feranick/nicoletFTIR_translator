@@ -43,7 +43,7 @@ def test_validation_says_the_fix():
                               "g": {"kind": "spectrum", "scans": 999}, "h": {"kind": "spectrum", "scans": 256}})
     assert not v["ok"]
     text = " ".join(v["errors"])
-    for part in ("a: scans: a whole number", "b: resolution 3: one of 1, 2, 4, 8, 16", "c: kind 'map'",
+    for part in ("a: scans: a whole number", "b: resolution 3: one of 0.8, 1, 2, 4, 8, 16, 32", "c: kind 'map'",
                  "d: unknown keys speed", "e: title", "without quotes, brackets, semicolons", "f: format",
                  "g: scans 999 is over 256", "h: about 12.3 min is over the longest study (10 min)"):
         assert part in text, part

@@ -415,7 +415,8 @@ what is missing when it runs elsewhere (over SSH).
 ftirt needs OMNIC open: its DDE server exists only while omnic32.exe runs, in a logged-on desktop session of the same
 account (disconnecting Remote Desktop keeps it; logging off closes it). **A request that finds OMNIC closed starts
 it** (2026.12.11.23): from the profile's `omnic.exe`, else the path ftirt last saw OMNIC run from (kept in
-`~/ftirt/omnic_exe.json`), else Windows' App Paths; then waits until it answers, idle (`omnic.start_wait_s`, 180 s),
+`~/ftirt/omnic_exe.json`), else Windows' App Paths, else `C:\Program Files (x86)\omnic\omnic32.exe` (where it
+runs on the iS5's PC: Nicola, 15:51); then waits until it answers, idle (`omnic.start_wait_s`, 180 s),
 or refuses the request saying why. A status read (`ftirt instrument`) never starts it. `omnic.start: false` turns
 it off. A freshly started OMNIC opens `default.exp` and has no background: ftirt sets every parameter itself, and a
 spectrum needs a background first (the chat's instructions say so). Running in another session: reported, nothing

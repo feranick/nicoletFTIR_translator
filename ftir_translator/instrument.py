@@ -10,8 +10,8 @@ setting a request changed. Nothing else in ftirt talks to OMNIC.
   connect()      the simulator, or OMNIC by DDE; DDE reaches OMNIC only from its desktop session (P1.2): over SSH
                  that needs the desktop-session bridge, proposed to labt (planning.md 2.1)
   ensure_running a request's first step: OMNIC started when it is not running (Nicola, 2026-12-11), from the
-                 profile's omnic.exe, else the path ftirt last saw it run from, else Windows' App Paths; a status
-                 read never starts it
+                 profile's omnic.exe, else the path ftirt last saw it run from, else Windows' App Paths, else
+                 OMNIC's usual folder (DEFAULT_EXE); a status read never starts it
 """
 from __future__ import annotations
 
@@ -303,8 +303,12 @@ def _remember_exe() -> None:
         pass
 
 
+DEFAULT_EXE = r"C:\Program Files (x86)\omnic\omnic32.exe"     # OMNIC 9's folder (the iS5's PC, 2026-12-11)
+
+
 def _omnic_exe(prof: dict) -> Path | None:
-    """omnic32.exe: the profile's, else the one ftirt saw OMNIC run from, else Windows' App Paths."""
+    """omnic32.exe: the profile's, else the one ftirt saw OMNIC run from, else Windows' App Paths, else OMNIC's
+    usual folder."""
     from lab_translator import store
     cands = [prof.get("omnic", {}).get("exe"), (store.read_json(_exe_record()) or {}).get("exe")]
     try:
@@ -318,6 +322,7 @@ def _omnic_exe(prof: dict) -> Path | None:
                     pass
     except ImportError:
         pass
+    cands.append(DEFAULT_EXE)
     return next((Path(c) for c in cands if c and Path(c).is_file()), None)
 
 

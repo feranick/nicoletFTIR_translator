@@ -1,0 +1,13 @@
+# Changes here will be overwritten by Copier (copier update); do not edit by hand
+_commit: 2026.12.10.20
+_src_path: https://github.com/feranick/lab_translator.git
+author: Nicola Ferralis
+instrument_name: Thermo Nicolet iS5 FTIR
+labt_version: 2026.12.10.20
+package: ftir_translator
+port: 8913
+prefix: FTIRT
+repo: https://github.com/feranick/nicoletFTIR_translator
+title: the FTIR
+tool: ftirt
+version: 2026.12.11.1

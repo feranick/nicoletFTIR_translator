@@ -216,7 +216,7 @@ if ($Poll -gt 0) {
     $idle = Get-Omnic "MenuStatus CollectSample"
     ""; "  MenuStatus CollectSample before: $idle"
     if ($idle -ne "= 'Enabled'") { "OMNIC is not idle (or does not answer): nothing sent"; [OmnicDde]::Done(); return }
-    if (-not $Yes -and (Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
+    if (-not $Yes -and (Read-Host "Send $cmd to OMNIC? Type go or set") -notin @("go", "set")) { "not sent"; [OmnicDde]::Done(); return }
     $t0 = Get-Date
     "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000, [bool]$AnsiExec) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
     "  Result Error: " + (Get-Omnic "Result Error") + "   (where OMNIC keeps a command's error: Macros\Basic guide, ch. 9)"
@@ -259,7 +259,7 @@ if ($Poll -gt 0) {
     ""; "  $Item before: $before"
     if (-not $before.StartsWith("= '")) { [OmnicDde]::Done(); return }
     $first = $before.Substring(3, $before.Length - 4)
-    if (-not $Yes -and (Read-Host "It will be set to '$Value' and read back$(if ($Keep) { ' (kept)' } else { ", then put back to '$first'" }). Type set to go on") -ne "set") {
+    if (-not $Yes -and (Read-Host "It will be set to '$Value' and read back$(if ($Keep) { ' (kept)' } else { ", then put back to '$first'" }). Type set or go to go on") -notin @("set", "go")) {
         "not set"; [OmnicDde]::Done(); return
     }
     "  set '$Value': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $Value)

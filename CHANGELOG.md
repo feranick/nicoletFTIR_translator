@@ -19,4 +19,4 @@
 | 2026.12.11.15 | `SaveParameters`/`LoadParameters` with a file name only: accepted, but the files are empty (560 bytes, no parameter group): the groups must be named (`planning.md` 1.3.1). |
 | 2026.12.11.16 | `SaveParameters <file> Collect Bench`: `Result Error` OK, but the files are 560 bytes again: not the way to save an experiment (`planning.md` 1.3.1). `dde_check.ps1 -Items "a;b;c"` reads several items through `-File`. |
 | 2026.12.11.17 | Preview data collection is the DDE parameter `Collect SurveyScan` (True/False, DDE manual): ftirt switches it by DDE. `SaveParameters` writes empty files on OMNIC 9.13 though its syntax was right: ftirt's `restore` writes back the settings it changed instead. `dde_check.ps1 -Keep` leaves a set value in place. |
-
+| 2026.12.11.18 | `dde_check.ps1`'s prompts take `set` or `go` alike. |

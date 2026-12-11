@@ -639,3 +639,12 @@ state, which is why the next `[CollectSample]` went into the stopped spectrum (C
 ends the paused collection as Add does (the partial kept in Window1, as a stopped study's record), then checks the
 window is closed. To probe (reads, no dialogs): `MenuStatus` of candidate names for Add / Continue / ending a
 collection, while a collection is paused.
+
+**Probe while OMNIC's own Stop paused a manual collection, 17:56-17:57** (pid 14868): `MenuStatus Add` = Enabled,
+`MenuStatus StopCollect` = Enabled, `MenuStatus CloseWindow` = Enabled; NOTPROCESSED (no such item): AddToWindow,
+AddSpectrum, EndCollect, CancelCollect, AbortCollect, ContinueCollect, ResumeCollect, PauseCollect, CloseCollect.
+`MenuStatus CollectSample` was **Disabled** in this paused state (after ftirt's `[StopCollect]` it read Enabled:
+the two states may differ), so `dde_check.ps1 -Exec "[Add]"` sent nothing (its idle guard). **Next, at the PC:**
+the state ftirt leaves: `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, then `-Items "MenuStatus Add;MenuStatus
+CollectSample"`, then `-Exec "[Add]"` and Window's list: the partial in Window1, the Collect Sample window closed,
+then a collection after it as a new spectrum. If so, ftirt's STOP becomes `[StopCollect]` then `[Add]`, and C6 again.

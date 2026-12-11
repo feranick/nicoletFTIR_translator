@@ -2,7 +2,7 @@
 # labt's reusable workflow, tested on Linux, macOS and Windows and attached to the tag's release
 # (labt-client-ftirt.mcpb, labt-client-ftirt-setup.exe, install-labt-client-ftirt.sh, the programs).
 # The client job's @tag is the labt that pyproject.toml pins: move them together.
-# TEMPLATE: the Windows installer for the instrument PC joins here when it exists (GUIDE.md, "The installer").
+# TEMPLATE: the Windows installer for the FTIR PC joins here when it exists (GUIDE.md, "The installer").
 name: release
 
 on:
@@ -34,5 +34,5 @@ jobs:
     with:
       tool: ftirt
       title: "the FTIR (Thermo Nicolet iS5 FTIR)"       # TEMPLATE: what people call the instrument
-      keywords: "instrument"                            # TEMPLATE: for the Claude desktop extension
+      keywords: "FTIR"                            # TEMPLATE: for the Claude desktop extension
       labt_install: python installer/labt.py install

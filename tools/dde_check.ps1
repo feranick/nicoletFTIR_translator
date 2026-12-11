@@ -223,14 +223,16 @@ if ($Poll -gt 0) {
         $logDir = Join-Path $HOME "ftir_probe"
         New-Item -ItemType Directory -Force -Path $logDir | Out-Null
         $logFile = Join-Path $logDir ("{0}_collect.log" -f $t0.ToString("yyyyMMdd_HHmmss"))
-        "  polls logged to $logFile"
+        "  polls logged to $logFile (one conversation for the watch: P1.10's crashes)"
+        $o = [OmnicDde]::Open("OMNIC", "Spectra")
+        if ($o -ne "ok") { "  open: $o"; [OmnicDde]::Done(); return }
         $last = ""; $busy = $false; $stopped = $false; $lastShown = -10
         while (((Get-Date) - $t0).TotalSeconds -lt $Watch) {
             $el = ((Get-Date) - $t0).TotalSeconds
             Add-Content -Path $logFile -Value ("{0:N1} s  request MenuStatus" -f $el)
-            $st = Get-Omnic "MenuStatus CollectSample"
+            $st = [OmnicDde]::Get("MenuStatus CollectSample")
             Add-Content -Path $logFile -Value ("{0:N1} s  MenuStatus {1}; request Result Current" -f $el, $st)
-            $rc = Get-Omnic "Result Current"
+            $rc = [OmnicDde]::Get("Result Current")
             Add-Content -Path $logFile -Value ("{0:N1} s  Result Current {1}" -f $el, $rc)
             $now = "MenuStatus $st   Result Current $rc"
             if ($now -ne $last -or $el - $lastShown -ge 5) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now; $lastShown = $el }
@@ -244,6 +246,7 @@ if ($Poll -gt 0) {
             }
             Start-Sleep -Milliseconds 500
         }
+        [OmnicDde]::Close()
         "{0,7:N1} s  watch over" -f ((Get-Date) - $t0).TotalSeconds
         if (-not $busy) { "  MenuStatus never read Disabled: the collection may not have started (a dialog in OMNIC?)" }
     }

@@ -189,7 +189,19 @@ refused try: OMNIC idle all along, never collecting), and 13:47:05, about 48 s i
 Collection). So **the polling, not the collection, is the cause**: after about 40-50 s at two requests every 0.5 s.
 The script opened and closed a DDE conversation per request and never freed its string handles; Thermo's examples
 keep one conversation for many requests. Test without collecting: `dde_check.ps1 -Poll 120` (a conversation per
-request, expected to crash) against `-Poll 120 -OneConv` (one conversation, handles freed at the end). Next: the same command with Preview off, each poll logged to a file.
+request, expected to crash) against `-Poll 120 -OneConv` (one conversation, handles freed at the end).
+
+**P1.10's spectrum** (Nicola's screenshot, 13:54): after Start Collection, a spectrum titled **"ftirt P1.10"** (the
+title the DDE command gave) in OMNIC's window beside the 13:28:33 background: a collection started by DDE runs to its
+end and is named by the command. Its absorbance is nearly flat (CO2 near 2350 cm-1, noise in diamond's band, a faint
+broad band near 1000 cm-1, the rise below 500 cm-1): about an empty crystal, the sample barely in contact. **P1.10
+passed but for seeing the end** (the script had crashed): to repeat with Preview off and the poll fixed.
+
+**The poll, 13:51** (`-Poll 120 -OneConv`, OMNIC idle): one conversation for the run, **229 polls, 458 requests,
+no crash** (past the 40-50 s where the per-request runs died). **Decided: the bridge keeps one DDE conversation
+open** (reopened if OMNIC restarts), its string handles made once. `Result Current` read `Error` all along, 20 min
+after the successful collection: not a status ftirt can use; `MenuStatus CollectSample` is the signal. From
+2026.12.11.11 `-Collect`'s watch uses one conversation. Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

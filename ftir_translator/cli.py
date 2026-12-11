@@ -9,6 +9,8 @@
   ftirt cancel ID                          STOP
   ftirt jobs                               recent requests, who holds the instrument
   ftirt profile show | set KEY VALUE       the machine profile (a person's: limits, the go-ahead)
+  ftirt bridge [start|at-logon|remove]     the bridge to OMNIC (labt), in OMNIC's desktop session: serve it here;
+                                           start it there now (from SSH too); at each log-in; remove its task
   ftirt session                            the facility session window (pairing, the request, STOP)
   ftirt admin [--ssh USER@PC]              the facility's admin page (labt), in this computer's browser
   ftirt admin init [--from DIR]            make the facility folder (an Administrator, once)
@@ -42,6 +44,37 @@ def _value(v: str):
         return json.loads(v)
     except ValueError:
         return v
+
+
+BRIDGE_TASK = "ftirt bridge"
+
+
+def cmd_bridge(a):
+    """The bridge (labt): `serve` here (OMNIC's desktop session); `start` it there as a scheduled task with an
+    Interactive log-on (from SSH too, the account logged on at the PC); `at-logon` too at each log-in; `remove`."""
+    from lab_translator import bridge as B
+    from lab_translator import winsetup as W
+    from lab_translator.lock import InstrumentLock
+    from . import config, instrument
+    from .runner import LIFE
+    if a.action == "serve":
+        inst = instrument.Simulated() if config.simulated() else instrument.OmnicDDE()
+        b = B.Bridge("ftirt", instrument.bridge_verbs(inst), config.bridge_dir(), version=__version__,
+                     info=lambda: instrument.bridge_info(inst), mode="sim" if config.simulated() else "dde")
+        return B.main_serve(b, lifecycle=LIFE, holding=lambda: InstrumentLock(config.lock_path()).holder(),
+                            start_hint="Started at log-in or with `ftirt bridge start`.")
+    if a.action == "remove":
+        return _out({"ok": W.remove_task(BRIDGE_TASK)})
+    exe = Path(sys.executable)
+    quiet = exe.with_name("pythonw.exe")                    # no console window on the desktop
+    cmd = quiet if quiet.exists() else exe
+    args = "-m ftir_translator.cli bridge"
+    config.home().mkdir(parents=True, exist_ok=True)
+    if a.action == "start":
+        ok = W.start_in_desktop(BRIDGE_TASK, cmd, args, workdir=config.home())
+    else:
+        ok = W.register_at_logon(BRIDGE_TASK, cmd, args, workdir=config.home(), start=True)
+    return _out({"ok": ok, "task": BRIDGE_TASK, "command": f"{cmd} {args}", "folder": str(config.bridge_dir())})
 
 
 def cmd_admin(a):
@@ -109,6 +142,8 @@ def main(argv=None) -> int:
     p.add_argument("action", nargs="?", default="show", choices=["show", "set"])
     p.add_argument("key", nargs="?")
     p.add_argument("value", nargs="?")
+    p = sub.add_parser("bridge")
+    p.add_argument("action", nargs="?", default="serve", choices=["serve", "start", "at-logon", "remove"])
     sub.add_parser("session")
     p = sub.add_parser("admin")
     p.add_argument("action", nargs="?", default="page", choices=["page", "init"])
@@ -126,6 +161,8 @@ def main(argv=None) -> int:
             return _out(config.settings())
         if a.cmd == "profile":
             return cmd_profile(a)
+        if a.cmd == "bridge":
+            return cmd_bridge(a)
         if a.cmd == "session":
             return cmd_session(a)
         if a.cmd == "admin":

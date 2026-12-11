@@ -402,7 +402,7 @@ Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
   Polling, its stages reported as it goes, the end by MenuStatus and "complete" or "stopped" in Result Current
   (about 4 min).
 
-### 2.1 For labt: the desktop-session bridge
+### 2.1 For labt: the desktop-session bridge (adopted from labt 2026.12.10.21: 2026.12.11.27)
 
 ftirt needs what dsxt built for itself: a process in the instrument software's desktop session (DDE, like UI
 Automation, does not cross sessions: P1.2), a file protocol for commands and answers (dsxt's `cmd_<seq>.json` /
@@ -412,6 +412,19 @@ GUIDE.md section 1 it belongs in labt (dsxt's `bridge.py` / `bridge_client.py` a
 giving only its verbs. **Proposed to labt's chat (2026-12-11)**; until labt has it, ftirt talks DDE directly when
 it runs in OMNIC's session (`ftirt-mcp` or the CLI started on the PC's desktop), which phases 1-3 need, and says
 what is missing when it runs elsewhere (over SSH).
+
+**Adopted, 2026.12.11.27** (labt 2026.12.10.21's `lab_translator.bridge`, from dsxt's): `ftirt bridge` serves, in
+OMNIC's desktop session, OMNIC's verbs and nothing lower (`instrument.bridge_verbs`: status, settings, busy,
+dialogs, running (tier 0); apply, stop, export (1); start, launch (2)), with the heartbeat's view of OMNIC
+(`bridge_info`); it holds the DDE conversation (one per thread, forgotten when OMNIC stops answering, so a restarted
+OMNIC is found again) and starts OMNIC when a request finds it closed. Everything else (runner, MCP server, CLI, over
+SSH too) reaches OMNIC through `OmnicBridge` (`Client("ftirt", folder).call`); a collection is still followed from
+the runner (busy, stop), so STOP reaches OMNIC between polls. The folder: `~/ftirt/bridge`, or the facility's
+`live\bridge` (shared by every account). `ftirt bridge start` starts it in OMNIC's session from SSH (labt's
+`winsetup.start_in_desktop`: an Interactive scheduled task, `pythonw`, no window), `ftirt bridge at-logon` at each
+log-in (`register_at_logon`; the installer's, step 9), `ftirt bridge remove`; it ends when the setup asks, after a
+running request has put the set-up back (`end_when_free`). `FTIRT_BRIDGE=off`: DDE from the process itself, in
+OMNIC's session (debugging). 26 tests (5 through a bridge serving the simulated OMNIC).
 
 ### 2.1b OMNIC started by ftirt (decided 2026-12-11 15:48, Nicola: "Start it would be good")
 
@@ -433,6 +446,14 @@ Open, it keeps OMNIC busy, so ftirt waited ("OMNIC running?") and touched nothin
 (2026.12.11.26: the request's stage, `ftirt instrument`'s `dialogs`, the refusal when the wait ends); (2) to try:
 configure OMNIC so it does not ask, with one experiment for the iD7 (several are registered:
 `iD7_ATR_Diamond KBr iS5.exp`, `iD7_ATR_Diamond ZnSe iS5.exp`, `iD7_ATR_Ge.exp`, `iD7_ATR_ZnSe.exp`).
+
+**Only the diamond crystal is used on this iD7** (Nicola, 2026-12-11 16:03): the Ge and ZnSe experiments are not
+needed, so option (2) moves `iD7_ATR_Diamond ZnSe iS5.exp`, `iD7_ATR_Ge.exp` and `iD7_ATR_ZnSe.exp` out of
+`C:\my documents\omnic\param` into `param\other_iD7` (moved, not deleted) and leaves `iD7_ATR_Diamond KBr iS5.exp`
+alone. **If a Ge or ZnSe crystal is ever used:** move those files back; OMNIC then asks "Smart Accessory Change" again
+at each start, which ftirt reports and waits for (a person answers it); and ftirt's studies would need the crystal
+named (a key, its experiment's parameters and limits, the go-ahead's question naming the crystal to fit): not built,
+since only diamond is used now.
 
 ### 2.2 Built (2026.12.11.20, on the simulator)
 

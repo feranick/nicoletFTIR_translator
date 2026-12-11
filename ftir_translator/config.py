@@ -9,6 +9,7 @@
 | FTIRT_FACILITY | the facility folder (labt: policy, usage, the shared profile and lock) | %ProgramData%\\ftirt on Windows |
 | FTIRT_ACCESS | `user`: this process is a facility user whatever its account (an admin's test entry; labt reads it) | unset |
 | FTIRT_SIM_SPEED | how much faster than OMNIC the simulator collects | 10 |
+| FTIRT_BRIDGE | `off`: talk DDE to OMNIC directly (only in OMNIC's desktop session; debugging), not through the bridge | on |
 """
 from __future__ import annotations
 
@@ -69,6 +70,19 @@ def profile_path() -> Path:
     reviewed; users cannot change it); else this account's."""
     default = (facility_dir() / "profile.json") if facility_active() else (home() / "profile.json")
     return _path("FTIRT_PROFILE", default)
+
+
+def direct() -> bool:
+    """FTIRT_BRIDGE=off: OMNIC by DDE from this process (in OMNIC's session), not through the bridge."""
+    return os.environ.get("FTIRT_BRIDGE", "on").strip().lower() == "off"
+
+
+def bridge_dir() -> Path:
+    """The bridge's folder (labt's bridge: commands, answers, heartbeat): on a facility PC in live\, shared by every
+    account; else this account's home."""
+    if facility_active():
+        return facility_dir() / "live" / "bridge"
+    return home() / "bridge"
 
 
 def lock_path() -> Path:

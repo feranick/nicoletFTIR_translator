@@ -178,9 +178,12 @@ def test_the_simulator_waits_in_preview_like_omnic():
     assert omnic.Omnic._value("preview", False) == "FALSE"
 
 
-def test_omnic_by_dde_says_why_it_cannot_be_reached_here(monkeypatch):
+def test_the_instrument_says_why_it_cannot_be_reached_here(monkeypatch):
     monkeypatch.setenv("FTIRT_MODE", "instrument")
-    st = instrument.connect().status()                  # not Windows here (or OMNIC not running): no crash
+    st = instrument.connect().status()                  # through the bridge, which has never run here
+    assert st["reachable"] is False and "ftirt bridge start" in st["why"]
+    monkeypatch.setenv("FTIRT_BRIDGE", "off")
+    st = instrument.connect().status()                  # by DDE from here: not Windows (or OMNIC not running)
     assert st["reachable"] is False and "DDE" in st["why"]
 
 

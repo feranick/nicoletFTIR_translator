@@ -7,8 +7,10 @@ and .csv into the request's folder and its header read back against what was ask
 setting a request changed. Nothing else in ftirt talks to OMNIC.
 
   Simulated      omnic.SimPort: any computer, FTIRT_MODE=sim (FTIRT_SIM_SPEED: how much faster than OMNIC)
-  connect()      the simulator, or OMNIC by DDE; DDE reaches OMNIC only from its desktop session (P1.2): over SSH
-                 that needs the desktop-session bridge, proposed to labt (planning.md 2.1)
+  connect()      the simulator; else OMNIC through labt's desktop-session bridge (OmnicBridge: from anywhere, SSH
+                 too); FTIRT_BRIDGE=off: by DDE from this process, which must be in OMNIC's session (P1.2)
+  bridge_verbs   what `ftirt bridge` does in OMNIC's session: OMNIC's verbs (omnic.Omnic's, and status, running,
+                 dialogs, launch), each a labt bridge.Verb with its allowance and tier
   ensure_running a request's first step: OMNIC started when it is not running (Nicola, 2026-12-11), from the
                  profile's omnic.exe, else the path ftirt last saw it run from, else Windows' App Paths, else
                  OMNIC's usual folder (DEFAULT_EXE); a status read never starts it
@@ -22,6 +24,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+from lab_translator import bridge as B
 
 from . import config, spa, studies as S
 from .dde import DDEError
@@ -66,7 +70,8 @@ class FTIR(Instrument):
         try:
             o = self.omnic()
             busy, settings = o.busy(), o.settings()
-        except (DDEError, OSError) as ex:
+        except (DDEError, OSError, OmnicError) as ex:
+            self.reset()
             return {"reachable": False, "simulated": self.simulated, "why": self.unreachable(ex)}
         out = {"reachable": True, "simulated": self.simulated, "busy": busy, "settings": settings}
         if busy:
@@ -78,6 +83,9 @@ class FTIR(Instrument):
     def dialogs(self) -> list[str]:
         """The titles of OMNIC's open dialogs (read only: ftirt never answers OMNIC's dialogs)."""
         return []
+
+    def reset(self) -> None:
+        """Forget a conversation that stopped answering (OMNIC restarted): the next call opens a new one."""
 
     def unreachable(self, ex: Exception) -> str:
         return f"OMNIC does not answer: {ex}"
@@ -157,6 +165,7 @@ class FTIR(Instrument):
                     raise OmnicError(f"the {what} did not end within {limit:.0f} s: stopped")
                 time.sleep(POLL_S)
         except (DDEError, OSError) as ex:
+            self.reset()
             raise OmnicError(f"OMNIC stopped answering during the {what}: {ex}") from ex
         seconds = round(time.time() - t0, 1)
         if not seen:
@@ -192,7 +201,7 @@ class FTIR(Instrument):
     def stop_now(self) -> None:
         try:
             self.omnic().stop()
-        except (DDEError, OSError):
+        except (DDEError, OSError, OmnicError):
             pass
 
     def restore(self, before: dict) -> dict:
@@ -240,6 +249,15 @@ class OmnicDDE(FTIR):
             from .dde import Client
             c = self._local.client = Client("OMNIC", "Spectra")
         return Omnic(c)
+
+    def reset(self) -> None:
+        c = getattr(self._local, "client", None)
+        self._local.client = None
+        if c is not None:
+            try:
+                c.close()
+            except Exception:  # noqa: BLE001 - a conversation with an OMNIC that is gone
+                pass
 
     def running(self) -> bool:
         return bool(_sessions()[1])
@@ -384,6 +402,148 @@ def _omnic_exe(prof: dict) -> Path | None:
     return next((Path(c) for c in cands if c and Path(c).is_file()), None)
 
 
+START_HINT = ("start it in OMNIC's desktop session: `ftirt bridge start` (from SSH too, while the account is logged "
+              "on at the PC), or `ftirt bridge` in a window on that desktop")
+
+
+def bridge_verbs(inst: FTIR) -> dict:
+    """OMNIC's verbs, as the bridge does them in OMNIC's session (labt bridge.Verb: allowance s, tier 0 reads,
+    1 sets, 2 acts). A collection is followed from the runner (busy, stop), so STOP reaches OMNIC between polls."""
+    def guarded(fn):
+        def verb(ctx):
+            try:
+                return fn(ctx)
+            except DDEError:
+                inst.reset()                # OMNIC restarted: the next command opens a new conversation
+                raise
+        return verb
+
+    def o():
+        return inst.omnic()
+
+    def launch(ctx):
+        from . import profile
+        why = inst.launch(profile.load())
+        return {"launched": not why, **({"error": why} if why else {})}
+
+    def start(ctx):
+        o().start(ctx.args["what"], ctx.args.get("title"))
+        return {"started": True}
+
+    def stop(ctx):
+        o().stop()
+        return {"stopped": True}
+
+    def export(ctx):
+        o().export(Path(ctx.args["path"]))
+        return {"path": ctx.args["path"]}
+
+    verbs = {
+        "status": (lambda ctx: inst.status(), 30, 0),
+        "settings": (lambda ctx: o().settings(), 15, 0),
+        "busy": (lambda ctx: {"busy": o().busy()}, 15, 0),
+        "dialogs": (lambda ctx: {"dialogs": inst.dialogs()}, 30, 0),
+        "running": (lambda ctx: {"running": inst.running()}, 30, 0),
+        "apply": (lambda ctx: o().apply(ctx.args["want"]), 30, 1),
+        "stop": (stop, 15, 1),
+        "export": (export, 60, 1),
+        "start": (start, 30, 2),
+        "launch": (launch, 30, 2),
+    }
+    return {name: B.Verb(guarded(fn), allowance, tier) for name, (fn, allowance, tier) in verbs.items()}
+
+
+def bridge_info(inst: FTIR) -> dict:
+    """The heartbeat's view of OMNIC (every few seconds): reachable, busy, the dialogs it shows."""
+    st = inst.status()
+    out = {k: st.get(k) for k in ("reachable", "busy", "why", "dialogs") if st.get(k) is not None}
+    if not st.get("reachable"):
+        out["running"] = inst.running()
+    return out
+
+
+class BridgeOmnic:
+    """omnic.Omnic's verbs, done by the bridge in OMNIC's session; a refusal there is an OmnicError here."""
+
+    def __init__(self, client: B.Client):
+        self.c = client
+
+    def _call(self, verb: str, args: dict | None = None, timeout_s: float = 30.0) -> dict:
+        try:
+            out = self.c.call(verb, args or {}, timeout_s=timeout_s)
+        except B.BridgeError as ex:
+            raise OmnicError(str(ex)) from ex
+        out.pop("_bridge", None)
+        return out
+
+    def busy(self) -> bool:
+        return bool(self._call("busy")["busy"])
+
+    def settings(self) -> dict:
+        return self._call("settings")
+
+    def apply(self, want: dict) -> dict:
+        return self._call("apply", {"want": want})
+
+    def start(self, what: str, title: str | None) -> None:
+        self._call("start", {"what": what, "title": title})
+
+    def stop(self) -> None:
+        self._call("stop", timeout_s=15)
+
+    def export(self, path: Path) -> Path:
+        self._call("export", {"path": str(path)}, timeout_s=60)
+        return Path(path)
+
+
+class OmnicBridge(FTIR):
+    """OMNIC through labt's desktop-session bridge (`ftirt bridge`, in OMNIC's session): from any process of the
+    account, over SSH too."""
+
+    def __init__(self, folder: Path | None = None):
+        self.client = B.Client("ftirt", folder or config.bridge_dir(), start_hint=START_HINT)
+
+    def omnic(self) -> BridgeOmnic:
+        return BridgeOmnic(self.client)
+
+    def status(self) -> dict:
+        ok, why = self.client.alive()
+        if not ok:
+            return {"reachable": False, "simulated": False, "why": why, "bridge": "not running"}
+        try:
+            out = self.client.call("status", timeout_s=30)
+        except B.BridgeError as ex:
+            return {"reachable": False, "simulated": False, "why": str(ex)}
+        out.pop("_bridge", None)
+        return out
+
+    def _value(self, verb: str, key: str, default):
+        try:
+            return self.client.call(verb, timeout_s=30).get(key, default)
+        except B.BridgeError:
+            return default
+
+    def running(self) -> bool:
+        return bool(self._value("running", "running", False))
+
+    def dialogs(self) -> list[str]:
+        return list(self._value("dialogs", "dialogs", []))
+
+    def launch(self, prof: dict) -> str | None:
+        try:
+            return self.client.call("launch", timeout_s=30).get("error")
+        except B.BridgeError as ex:
+            return str(ex)
+
+    def ensure_running(self, prof: dict, progress=None) -> dict:
+        ok, why = self.client.alive()
+        if not ok:
+            return {"error": why}
+        return super().ensure_running(prof, progress)
+
+
 def connect() -> Instrument:
-    """The simulator in sim mode, else OMNIC by DDE."""
-    return Simulated() if config.simulated() else OmnicDDE()
+    """The simulator in sim mode; else OMNIC through the bridge (FTIRT_BRIDGE=off: by DDE from this process)."""
+    if config.simulated():
+        return Simulated()
+    return OmnicDDE() if config.direct() else OmnicBridge()

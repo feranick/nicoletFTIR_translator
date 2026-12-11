@@ -340,6 +340,16 @@ class OmnicDDE(FTIR):
         return f"OMNIC does not answer DDE: {ex}"
 
 
+def _tasklist_omnic() -> str:
+    """`tasklist` for omnic32.exe (CSV), with no console window: the bridge runs windowless (pythonw) and asks every
+    few seconds, and each tasklist without CREATE_NO_WINDOW flashed a console on the PC's desktop (2026-12-11 17:55,
+    as dsxt's 2026.12.09.8)."""
+    import subprocess
+    return subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
+                          text=True, timeout=20, stdin=subprocess.DEVNULL,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+
+
 def _sessions() -> tuple[int | None, list[int]]:
     """(this process's Windows session, the sessions omnic32.exe runs in)."""
     if sys.platform != "win32":
@@ -348,8 +358,7 @@ def _sessions() -> tuple[int | None, list[int]]:
     import subprocess
     sid = ctypes.c_ulong()
     ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(sid))
-    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
-                         text=True, timeout=20).stdout
+    out = _tasklist_omnic()
     theirs = sorted({int(p[3]) for line in out.splitlines()
                      if len(p := [x.strip('"') for x in line.split('","')]) >= 5 and p[3].isdigit()})
     return sid.value, theirs
@@ -363,8 +372,7 @@ def _omnic_dialogs() -> list[str]:
     import ctypes
     import subprocess
     from ctypes import wintypes as w
-    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
-                         text=True, timeout=20).stdout
+    out = _tasklist_omnic()
     pids = {int(p[1]) for line in out.splitlines()
             if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()}
     u = ctypes.windll.user32
@@ -397,8 +405,7 @@ def _remember_exe() -> None:
     try:
         import ctypes
         import subprocess
-        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
-                             text=True, timeout=20).stdout
+        out = _tasklist_omnic()
         pids = [int(p[1]) for line in out.splitlines()
                 if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()]
         if not pids:

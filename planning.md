@@ -631,3 +631,11 @@ next, from that chat.
   32 scans') and leaves a new empty window active. `[StopCollect]` leaves OMNIC's collection open (its Collect Sample
   window showed Pause, 13/32), not ended. To find: how OMNIC ends a stopped collection (the GUI's Stop, a DDE
   command), or what ftirt does after a STOP so that the next collection is a new spectrum.
+
+**OMNIC's own Stop, 2026-12-11 17:55** (Nicola, a manual collection, stopped at 2/32): the Collect Sample window
+stays, the partial shown, the Pause button now **Continue**, and **"Add to Window1" with Add**. So Stop is a pause;
+the collection ends when a person adds the partial (or, likely, closes the window). `[StopCollect]` leaves this same
+state, which is why the next `[CollectSample]` went into the stopped spectrum (C6). **The fix:** after a STOP, ftirt
+ends the paused collection as Add does (the partial kept in Window1, as a stopped study's record), then checks the
+window is closed. To probe (reads, no dialogs): `MenuStatus` of candidate names for Add / Continue / ending a
+collection, while a collection is paused.

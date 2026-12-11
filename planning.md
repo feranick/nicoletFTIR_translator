@@ -554,3 +554,12 @@ reference kept. Under it, or with no reference at these settings (another resolu
 becomes the reference. A warning, not a refusal, like the flat check: the go-ahead for the spectrum still comes from a
 person, who now sees the warning first. A check that cannot run says why (`background_check: not done: ...`) and
 fails nothing. Not yet run at the instrument: the next request's background is the first (it becomes the reference).
+
+**The background check at the instrument, 2026-12-11 16:43-16:48** (request `20261211_164302_517_6f95`, 2026.12.11.34
+through the bridge, restarted for the new verb with `ftirt bridge remove`, `ftirt bridge start`): two backgrounds, each
+after a go-ahead from the command line. `clean` (crystal empty, 100.2 s): "no earlier background to compare at these
+settings: now the reference". `film_on` (the PET film on, the pressure arm down, 98.6 s): `background_change` 0.489,
+the warning ("Was something on the crystal? ..."), the reference kept. 301 s in all, OMNIC's settings put back
+(%Transmittance, preview on). **Passed.** The film pressed down gives 0.49 against 0.21 at 16:18 (the film only laid
+on): the 0.02 threshold leaves a wide margin either way. OMNIC's current background is now the film one: a clean one
+collected after it (the check's second case, a clean background after a flagged one) is next.

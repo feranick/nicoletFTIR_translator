@@ -37,3 +37,4 @@
 | 2026.12.11.33 | OMNIC exports its current background by DDE (`[DisplayBackground]`, `[Export]`, 16:30): what the background check will compare (`planning.md` section 3). |
 
 | 2026.12.11.34 | Background check: each background exported (`export_background`: `[DisplayBackground]`, `[Export]`) and compared, as absorbance, with the last clean one (`background_reference.spa`); a range over `collect.background_change` (0.02) warns "Was something on the crystal?" and keeps the reference. Calibrated on the four exported backgrounds: clean 0.003, the film left on 0.21 (`planning.md` section 3). Simulator: `[DisplayBackground]`, a sample on the crystal. |
+| 2026.12.11.35 | The background check passed at the instrument (16:43-16:48): a clean background became the reference, one with the PET film on flagged at 0.489 (`planning.md` section 3). |

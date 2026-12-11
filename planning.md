@@ -477,3 +477,14 @@ Python 3.14 on the FTIR PC, in OMNIC's desktop session): `reachable: true`, not 
 32 scans, 1.0 cm-1, `%Transmittance`, Preview on (OMNIC in "Default - Transmission" since its restart). **`dde.py`
 works on Windows at its first run.** On this PC PowerShell runs no scripts (`.venv\Scripts\activate` refused):
 the environment's programs are called by their path.
+
+**The first full request on the iS5, 2026-12-11 15:58:31-16:13** (`20261211_155831_514_55e4`, `examples\studies.json`,
+2026.12.11.24-.26 by DDE from the process, before the bridge; Nicola at the PC, answers by `ftirt confirm`):
+OMNIC started by ftirt (about 8 s; its Smart Accessory Change dialog answered by hand); **`bkg`: 97.2 s**, Preview
+off, 32 scans, 1 cm-1 set and read back; **`film` ("PET film"): 96.1 s (estimate 97 s), `reliable: true`**: the
+`.spa` holds title PET film, 29,869 points, 4000.001-400.0363 cm-1, 32 scans, 32 background scans, 1 cm-1, Absorbance,
+background 16:08:15 (ftirt's, minutes before); absorbance 0.011-0.222 (the sample in contact); `film.spa` and
+`film.csv` in the request's folder; OMNIC's settings put back (Default experiment: %Transmittance, Preview on); go-
+aheads waited 381.7 s and 204.5 s (a person at the PC); 885 s in all. **The whole path works on the instrument**:
+start, go-ahead per collection, collection, read-back, restore. The phases (step 8) to write and run through the
+bridge next.

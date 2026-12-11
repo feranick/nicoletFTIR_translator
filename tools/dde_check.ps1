@@ -15,13 +15,18 @@
 #       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
 #   -Exec "<command>": any other OMNIC DDE command, after you type `go`; a CollectSample or CollectBackground is
 #       watched as with -Collect. Through -File, double quotes inside it are lost: use titles without spaces.
+#   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Poll 120 [-OneConv]
+#       Read only: MenuStatus CollectSample and Result Current every 0.5 s for that many seconds, each call logged to
+#       ~/ftir_probe/<time>_poll.log as it is made. Without -OneConv a conversation per request (as -Collect's watch
+#       up to 2026.12.11.9: PowerShell died of heap corruption after 40-50 s, twice); with -OneConv one conversation
+#       for the whole run.
 #   -AnsiExec: send a command in OMNIC's code page instead of Unicode (the 2026.12.11.6 way, refused at P1.10).
 #   -Yes: no typed `set` / `go` (the command line is the go-ahead); dde_desktop.ps1 uses it from SSH.
 [CmdletBinding()]
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
                            "Collect NumDataPts", "MenuStatus CollectSample"),
       [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
-      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec)
+      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec, [double]$Poll = 0, [switch]$OneConv)
 
 if (-not ("OmnicDde" -as [type])) {
 Add-Type -TypeDefinition @'
@@ -54,6 +59,7 @@ public static class OmnicDde {
     [DllImport("user32.dll")] static extern uint DdeGetLastError(uint id);
     [DllImport("user32.dll")] static extern bool DdeDisconnect(IntPtr c);
     [DllImport("user32.dll")] static extern bool DdeUninitialize(uint id);
+    [DllImport("user32.dll")] static extern bool DdeFreeStringHandle(uint id, IntPtr hsz);
 
     static Callback cb = delegate(uint t, uint f, IntPtr c, IntPtr a, IntPtr b, IntPtr d, UIntPtr x1, UIntPtr x2) { return IntPtr.Zero; };
     static uint id;
@@ -71,6 +77,38 @@ public static class OmnicDde {
     }
 
     public static bool Init() { return DdeInitializeW(ref id, cb, 0x10, 0) == 0; }      // APPCMD_CLIENTONLY
+
+    // One conversation kept open for many requests, as Thermo's Word, Excel and VB examples do; its string handles
+    // made once and freed at the end (P1.10's crashes: one conversation per request, handles never freed).
+    static IntPtr oneConv = IntPtr.Zero, oneSvc = IntPtr.Zero, oneTopic = IntPtr.Zero;
+    static Dictionary<string, IntPtr> items = new Dictionary<string, IntPtr>();
+    public static string Open(string svc, string topic) {
+        oneSvc = Hsz(svc); oneTopic = Hsz(topic);
+        oneConv = DdeConnect(id, oneSvc, oneTopic, IntPtr.Zero);
+        return oneConv == IntPtr.Zero ? "no conversation (" + Err() + ")" : "ok";
+    }
+    public static string Get(string item) {
+        if (oneConv == IntPtr.Zero) return "no conversation (Open first)";
+        IntPtr hi;
+        if (!items.TryGetValue(item, out hi)) { hi = Hsz(item); items[item] = hi; }
+        uint res;
+        IntPtr h = DdeClientTransaction(null, 0, oneConv, hi, 1, 0x20B0, 5000, out res);
+        if (h == IntPtr.Zero) return "refused (" + Err() + ")";
+        uint n = DdeGetData(h, null, 0, 0);
+        byte[] b = new byte[n];
+        DdeGetData(h, b, n, 0);
+        DdeFreeDataHandle(h);
+        return "= '" + Encoding.Default.GetString(b).TrimEnd('\0').Trim() + "'";
+    }
+    public static void Close() {
+        if (oneConv != IntPtr.Zero) DdeDisconnect(oneConv);
+        oneConv = IntPtr.Zero;
+        foreach (IntPtr h in items.Values) DdeFreeStringHandle(id, h);
+        items.Clear();
+        if (oneSvc != IntPtr.Zero) DdeFreeStringHandle(id, oneSvc);
+        if (oneTopic != IntPtr.Zero) DdeFreeStringHandle(id, oneTopic);
+        oneSvc = IntPtr.Zero; oneTopic = IntPtr.Zero;
+    }
     public static void Done() { DdeUninitialize(id); }
 
     public static List<string> Servers() {
@@ -143,7 +181,32 @@ if ($om -and -not ($om | Where-Object { $_.SessionId -eq $me.SessionId })) {
 
 function Get-Omnic([string]$i) { [OmnicDde]::Request("OMNIC", "Spectra", $i) }
 
-if ($Collect -or $Export -or $Exec) {
+if ($Poll -gt 0) {
+    $logDir = Join-Path $HOME "ftir_probe"
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $t0 = Get-Date
+    $logFile = Join-Path $logDir ("{0}_poll{1}.log" -f $t0.ToString("yyyyMMdd_HHmmss"), $(if ($OneConv) { "_oneconv" } else { "" }))
+    "  polling for $Poll s, $(if ($OneConv) { 'one conversation' } else { 'a conversation per request' }); calls logged to $logFile"
+    if ($OneConv) {
+        $o = [OmnicDde]::Open("OMNIC", "Spectra")
+        "  open: $o"
+        if ($o -ne "ok") { [OmnicDde]::Done(); return }
+    }
+    $k = 0; $lastShown = -10
+    while (((Get-Date) - $t0).TotalSeconds -lt $Poll) {
+        $el = ((Get-Date) - $t0).TotalSeconds
+        $k++
+        Add-Content -Path $logFile -Value ("{0:N1} s  #{1} request MenuStatus" -f $el, $k)
+        $st = if ($OneConv) { [OmnicDde]::Get("MenuStatus CollectSample") } else { Get-Omnic "MenuStatus CollectSample" }
+        Add-Content -Path $logFile -Value ("{0:N1} s  #{1} MenuStatus {2}; request Result Current" -f $el, $k, $st)
+        $rc = if ($OneConv) { [OmnicDde]::Get("Result Current") } else { Get-Omnic "Result Current" }
+        Add-Content -Path $logFile -Value ("{0:N1} s  #{1} Result Current {2}" -f $el, $k, $rc)
+        if ($el - $lastShown -ge 5) { "{0,7:N1} s  poll {1}: MenuStatus {2}   Result Current {3}" -f $el, $k, $st, $rc; $lastShown = $el }
+        Start-Sleep -Milliseconds 500
+    }
+    if ($OneConv) { [OmnicDde]::Close() }
+    "{0,7:N1} s  done: {1} polls, {2} requests, no crash" -f ((Get-Date) - $t0).TotalSeconds, $k, (2 * $k)
+} elseif ($Collect -or $Export -or $Exec) {
     if ($Collect) { $cmd = "[CollectSample `"$Collect`" Auto Polling]" }
     elseif ($Export) { $cmd = "[Export `"$Export`"]" }
     else { $cmd = $Exec }

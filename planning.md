@@ -183,7 +183,13 @@ was killed in a DDE call during the collection or at its end (before Start Colle
 minute without harm). Suspects: a request answered while OMNIC is busy (a late or unexpected reply mishandled by the
 P/Invoke code), or a message OMNIC sends at the end of a `Polling` collection to a conversation already closed. The
 poll log tells which call; the bridge must in any case survive a DDE failure (its DDE work in a process of its own,
-restarted, never the runner's). Next: the same command with Preview off, each poll logged to a file.
+restarted, never the runner's). Windows' Application log (event 1000): **two** crashes of powershell.exe, both
+`0xc0000374` in `ntdll.dll` at the same offset (0x112f75): 13:45:16, about 41 s into the 13:44:35 run (the second
+refused try: OMNIC idle all along, never collecting), and 13:47:05, about 48 s into the 13:46:17 run (around Start
+Collection). So **the polling, not the collection, is the cause**: after about 40-50 s at two requests every 0.5 s.
+The script opened and closed a DDE conversation per request and never freed its string handles; Thermo's examples
+keep one conversation for many requests. Test without collecting: `dde_check.ps1 -Poll 120` (a conversation per
+request, expected to crash) against `-Poll 120 -OneConv` (one conversation, handles freed at the end). Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

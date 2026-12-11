@@ -9,7 +9,7 @@
 # Ctrl+C here stops the streaming only: the task (and a collection) runs on; StopCollect stops a collection.
 [CmdletBinding()]
 param([string[]]$Items, [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
-      [double]$Watch, [double]$StopAfter, [switch]$Yes, [switch]$AnsiExec, [int]$TimeoutS = 1800)
+      [double]$Watch, [double]$StopAfter, [switch]$Yes, [switch]$AnsiExec, [double]$Poll, [switch]$OneConv, [int]$TimeoutS = 1800)
 
 if (($Item -or $Collect -or $Export -or $Exec) -and -not $Yes) {
     "This sets, collects or exports in OMNIC, and no one can type at the task's window: add -Yes to go ahead."

@@ -82,8 +82,8 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | P1.7 | `invoke "<ATR collect macro's label>" --seconds 300 --watch-dir <.spa folder>`, sample on the crystal, a person at the PC; then `menus` while a collection started in OMNIC runs | a new `.spa`; every prompt that opened is named with its time; whether the Collect menu's state changes from outside (Q8) |
 | P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
 | P1.10 **passed** | `dde_check.ps1 -Collect "ftirt P1.10"`, a fresh background collected by hand first, the sample in place, a person at the PC: `[CollectSample "<title>" Auto Polling]`, then `MenuStatus CollectSample` and `Result Current` watched | the collection starts with no dialog (Auto; Preview off or skipped), MenuStatus reads Disabled while it runs and Enabled at its end, a new spectrum titled "ftirt P1.10" in OMNIC; the time it took |
-| P1.11 | `dde_check.ps1 -Export <folder>\p1_11.csv`, then `.spa` | the files are written and hold the spectrum; what the `.spa`'s header holds (Q6) |
-| P1.12 | `dde_check.ps1 -Collect "ftirt P1.12" -StopAfter 5` | `StopCollect` ends the collection within seconds; MenuStatus back to Enabled; what OMNIC keeps of the stopped spectrum; no dialog left open |
+| P1.11 **passed** | `dde_check.ps1 -Export <folder>\p1_11.csv`, then `.spa` | the files are written and hold the spectrum; what the `.spa`'s header holds (Q6) |
+| P1.12 **passed (timing)** | `dde_check.ps1 -Collect "ftirt P1.12" -StopAfter 5` | `StopCollect` ends the collection within seconds; MenuStatus back to Enabled; what OMNIC keeps of the stopped spectrum; no dialog left open |
 | P1.9 | STOP (route B only; to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
 
 ### 1.3.1 Results
@@ -207,7 +207,34 @@ after the successful collection: not a status ftirt can use; `MenuStatus Collect
 `[CollectSample "ftirt P1.10b" Auto Polling]` accepted (`ok`, 0.14 s), no dialog; `MenuStatus CollectSample`
 Disabled from 0.2 s, **Enabled at 97.6 s** (OMNIC's estimate 1:32, so about 5 s more: processing); polled over one
 conversation, no crash (log `~/ftir_probe/20261211_141059_collect.log` on the PC). For ftirt: a collection's time is
-OMNIC's estimate plus about 5 s at these settings (32 scans, 1 cm-1). Next: the same command with Preview off, each poll logged to a file.
+OMNIC's estimate plus about 5 s at these settings (32 scans, 1 cm-1).
+
+**P1.11 passed, 2026-12-11 ~14:15** (`-Export` of "ftirt P1.10b", the selected spectrum): OMNIC's `Export` writes
+both formats by the extension, `.csv` and its own `.spa` (files read in the chat, 2026-12-11):
+
+- `p1_11.csv` (806,513 bytes): no header, CRLF, `x,y` per line in `%e` notation, wavenumber ascending
+  399.9158-4000.001 cm-1, 29,870 rows, step 0.1205 cm-1; one row more than the `.spa`, starting 0.12 cm-1 lower.
+- `p1_11.spa` (329,768 bytes): "Spectral Data File"; title `ftirt P1.10b`; key table at 0x120 (16-byte entries:
+  key, offset, size) with keys 2 (spectral header: 29,869 points, 4000.001 to 400.036 cm-1, 32 scans, 32 background
+  scans), 3 (the absorbances, float32, 29,869), 27 (history text: "Collect Sample", "Background collected on Fri Dec
+  11 13:30:44 2026 (GMT-05:00)", final format Absorbance, "Resolution: 1.000 from 400.0363 to 4000.0010", validation
+  wheel 0, attenuation screen wheel None, bench serial ASB2211387, sample compartment Main), 102 and 103 (103,704
+  bytes each = 25,926 float32: **the interferograms**, sample and background, saved because *Save interferograms* is
+  on), 100 and 101 (their 24-byte headers), 105, 106, 128 and two of 130 (not decoded yet).
+- So `Collect NumDataPts` (25,926 by DDE) is the **interferogram's** length, not the spectrum's points.
+- The history's background time (13:30:44) is not the 13:28:33 the background's title showed: a second background
+  since, or the history records something else: to see.
+- The absorbance is again nearly flat (at most 0.059, at the noise below 410 cm-1): the sample barely in contact.
+
+**The `.spa` is ftirt's read-back**: title, points, range, scans, background scans, resolution, final format and the
+background's time in the history, all from the file OMNIC wrote, beside DDE's reads of the settings. The reader:
+an established library (spectrochempy's `read_omnic`) against a short reader of these keys, to choose for the
+installer's size (Nicola's rule).
+
+**P1.12, 2026-12-11 14:16:33** (`-Collect "ftirt P1.12" -StopAfter 5`, Preview off): accepted (`ok`, 0.14 s),
+MenuStatus Disabled from 0.2 s; `[StopCollect]` sent at 5.5 s, accepted (`ok`, 0.14 s, on a conversation of its own
+beside the watch's); **MenuStatus Enabled at 6.2 s: STOP by DDE takes effect in under a second.** What OMNIC keeps of
+a stopped collection (a partial spectrum, none, a dialog): to see. So `Instrument.stop_now` is `[StopCollect]`. Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

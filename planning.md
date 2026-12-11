@@ -250,7 +250,16 @@ list OMNIC's DDE commands and parameters (it sends to the Macros\Pro User's Guid
 - It says `Auto` goes with `Invoke`; `Auto` without `Invoke` worked here (P1.10): a difference to keep in mind.
 - The *Open Experiment* task opens an experiment file with chosen parameter groups (Collect, Bench...); its DDE
   command (likely `LoadParameters`, from the DDE manual's list) to confirm with Find. A macro option, "Reset OMNIC
-  Parameters When Macro Ends", puts OMNIC's parameters back: what ftirt's `restore` does by DDE. Next: the same command with Preview off, each poll logged to a file.
+  Parameters When Macro Ends", puts OMNIC's parameters back: what ftirt's `restore` does by DDE.
+
+**`SaveParameters` / `LoadParameters`, first test, 2026-12-11 14:28-14:32** (desktop, OMNIC restarted since: pid
+17732): `[SaveParameters C:\Users\ferralis\ftir_probe\before.exp]` (Preview as found) and, after Preview was
+unticked by hand, `[SaveParameters ...\ftirt_nopreview.exp]`: both `ok`; `[LoadParameters <file>]` of each: `ok`.
+But both files are **identical and empty**: 560 bytes, "Spectral Data File" header, no title, no data keys (read in
+the chat). **With a file name alone, `SaveParameters` saves no parameter group**, so the loads changed nothing:
+Preview stayed unticked from the manual untick. `Result Current` read `None` after each command (it had read
+`Error` after the refused ones). The groups (Collect, Bench, Search, Series in the DDE manual; "the groups you
+select" in Macros\Basic's Open Experiment task) are to name in the command: next test with `Collect Bench`. Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

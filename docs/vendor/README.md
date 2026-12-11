@@ -5,7 +5,8 @@ concluded from them is in [../../planning.md](../../planning.md), section 1.
 
 | File | What it is | Status |
 |---|---|---|
-| *(to come)* | the API or scripting reference for the software on the iS5's PC, as provided to the project | awaited (2026-12-11) |
+| *(to come)* | the OMNIC Macros\Basic reference (its commands, and how a macro reads and writes files) and OMNIC's DDE command reference, for OMNIC 9.13 / Macros\Basic 10 (this iS5, planning.md 1.0) | awaited (2026-12-11) |
+| *(to come)* | the co-developer's PowerShell probe (menu item by label, `WM_COMMAND` to `omnic32.exe`) and the macros it ran | goes to `../../tools/` and `../discovery/` |
 
 Public Thermo documents found while surveying the control surface (2026-12-11), not copied here; add a copy only
 where its terms allow:

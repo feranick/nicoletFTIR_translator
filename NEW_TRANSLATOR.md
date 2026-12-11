@@ -219,8 +219,8 @@ automation; dsxt is also the reference for using labt). One chat per translator:
 - [x] 4. 12 tests pass; the examples run from the command line and from a chat, on the simulator
 - [x] 5. First push; the tests workflow green on Linux and Windows
 - [ ] 6. The instrument's documents in the repository; `planning.md` section 1; probes run at the instrument
-  (2026.12.11.2: section 1 from Thermo's public documents, `docs/vendor/`, `tools/probe_ftir.py` written; waiting for
-  the API documents and probe round P1 at the PC)
+  (2026.12.11.3: OMNIC 9.13 with Macros\Basic; section 1, `docs/vendor/`, `tools/probe_ftir.py` written; waiting
+  for the Macros\Basic documents and probe round P1 at the PC)
 - [ ] 7. Every `TEMPLATE:` place done; a test per kind and per limit; the client's tool list current
 - [ ] 8. Phases 1-5 passed at the instrument, each recorded
 - [ ] 9. The installer; `<tool> admin init` on the instrument PC; a session paired from a user's computer

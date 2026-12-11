@@ -4,10 +4,34 @@ What is decided, what is next, and what was found at the instrument (with the da
 
 ## 1. The control surface
 
+### 1.0 This iS5 (2026-12-11)
+
+| | |
+|---|---|
+| Instrument | Nicolet iS5, firmware 3.02 (the Breakerspace iS5) |
+| Software | **OMNIC 9.13.1256**, driver 9.13.1229 (OMNIC's About box); experiment `default.exp` (Transmission) open |
+| Scripting | **OMNIC Macros\Basic** (its About box: version 10.0, 2016-09-21; the co-developer reports 10.1.8: to settle from the file's version, P1.1) |
+| Not here | OMNIC Paradigm (so its SDK, 1.1's first row, does not apply); **Macros\Pro not confirmed**: OMNIC's DDE utility says it cannot find Macros\Pro, and the original quote lists Basic only |
+
+What the co-developer found at the PC (2026-12-11, by hand and with a PowerShell probe; to be added to `tools/` and
+`docs/discovery/`):
+
+- **Macros\Basic drives the instrument**: scans collected and instrument settings changed by macros. OMNIC's *Preview
+  data collection* setting can leave a macro waiting for *Start Collection*: ftirt must make the preview and the
+  prompts explicit (set in its experiment, checked before each run).
+- **A macro can be started from outside OMNIC, without Macros\Pro**: a message-only macro assigned to an OMNIC menu
+  item; UI Automation saw the toolbar and the popup menu but not the item in a usable way; the Win32 menu did: the item
+  found by its exact label, its command id looked up, `WM_COMMAND` sent to `omnic32.exe`'s window, and the macro's
+  message appeared.
+- **Next, by him**: the same route for one supervised ATR collection, checking that it leaves a new `.spa`, which
+  prompts still need a person, and how the end can be seen; then two message macros swapped at the same path while
+  OMNIC stays open, to see whether the menu item runs the replacement (a workflow chosen per run without touching the
+  menu or restarting OMNIC).
+
 ### 1.1 What the iS5's software offers (survey of Thermo's public documents, 2026-12-11)
 
-The Nicolet iS5 is run by one of two Thermo programs, and each has its own way in. Which one this iS5 runs, at which
-version, decides ftirt's surface (question Q1). In GUIDE.md's order:
+The Nicolet iS5 is run by one of two Thermo programs, and each has its own way in (this one runs OMNIC 9, 1.0).
+In GUIDE.md's order:
 
 | Order | Surface | Software | What it offers | What it costs |
 |---|---|---|---|---|
@@ -25,28 +49,56 @@ and an empty, clean one for a background** (a background replaces OMNIC's curren
 diagnostics, the bench's own settings and the purge are a person's alone: ftirt never calls them (to confirm with the
 instrument's owner: Q5).
 
-### 1.2 Questions before building (for the documents to come and the PC)
+### 1.2 Questions before building
 
 | # | Question | Answered by |
 |---|---|---|
-| Q1 | Which software runs this iS5, at which version: OMNIC 9.x, OMNIC Paradigm 2.x, or both installed? | probe P1.1 (`session`), the PC |
-| Q2 | If Paradigm: is the SDK licensed, or can it be? Its version must match Paradigm's | the vendor, the facility |
-| Q3 | If OMNIC: DDE, COM, or both? Which parameters can be read back after a set (P1.4), and what does `StopCollect` stop? | the API documents, probes P1.3-P1.4 |
-| Q4 | Does the software run in the desktop session of the account ftirt runs as, and does it stay open (logon, lock, Remote Desktop)? | probes P1.1 and P1.2 |
+| Q1 | Which software, at which version | **answered** (1.0): OMNIC 9.13.1256 with Macros\Basic; Paradigm and its SDK do not apply |
+| Q2 | Paradigm SDK licence | does not apply |
+| Q3 | **Does OMNIC itself answer DDE (service `OMNIC`, topic `Spectra`) without Macros\Pro?** The DDE server is documented as OMNIC's own (Word and Excel macros use it); Macros\Pro is a Visual Basic library on top of it, so the utility's "cannot find Macros\Pro" may be that utility's own need. If it answers: which parameters read back after a set, and what `StopCollect` stops | P1.3, P1.4; the Macros\Basic and DDE documents |
+| Q4 | OMNIC's session and rights: the bridge must run in OMNIC's desktop session (DDE and window messages do not cross sessions), and at OMNIC's integrity level or above (Windows' UIPI blocks most messages from a lower-integrity sender to an elevated window) | P1.1, P1.2; P1.6 (`post` result) |
 | Q5 | The accessory (ATR: which crystal; transmission), the detector, the usual parameters (resolution, scans, range, format), and what users may change | the instrument's owner |
-| Q6 | The file a measurement leaves (.SPA, .CSV, Paradigm's export) and what its header holds | a measurement by hand, then its file |
+| Q6 | The `.spa` a collection leaves: where, its name, what its header holds (to report what was really collected) | P1.7, then the file |
+| Q7 | Can ftirt write a macro file (text, or a format it can produce), and does the menu item run a file replaced while OMNIC stays open? | P1.8 (`macfile`); the co-developer's swap test |
+| Q8 | How does the bridge see a collection end and a macro end: the `.spa` written, a file the macro writes last, OMNIC's dialogs closing, the Collect menu's grey state (MFC refreshes it only when the menu opens, so it may be old when read from outside) | P1.7, with `menus` during a collection |
+| Q9 | **STOP from outside**: what stops a running macro and a running collection (a menu command, the collect dialog's Stop, `StopCollect` by DDE), how fast, and what OMNIC is left in | P1.9 (to write once P1.5 lists the menus) |
+| Q10 | The prompts: Preview data collection, the background and sample prompts, "collect background" reminders; which ftirt's experiment turns off, which stay for a person | P1.7 (the dialogs' titles as they open) |
+| Q11 | A person working in OMNIC at the same time: ftirt must not start while a dialog is open or a collection runs (the windows list shows dialogs) | P1.5-P1.7 |
 
 ### 1.3 Probes (`tools/probe_ftir.py`; results in `docs/discovery/`)
 
-Written 2026-12-11, not yet run. Each records every answer and error to `~/ftir_probe/<time>_<command>/`, zipped.
+Written 2026-12-11, not yet run. Each records every answer and error to `~/ftir_probe/<time>_<command>/`, zipped. In a
+console on the PC's desktop, OMNIC open as for a normal measurement, nothing collecting.
 
 | Round | What | Passed when |
 |---|---|---|
-| P1.1 | `session` on the PC's desktop: the Thermo software installed and running, its session, pywin32 and pythonnet | the software and its version are named (Q1); the session numbers are known (Q4) |
-| P1.2 | `session` over SSH | it shows which session a chat over SSH runs in, against the software's |
-| P1.3 | `dde-read` (if OMNIC): the default Collect items and `MenuStatus CollectSample` | each answers with the value OMNIC's Experiment Setup shows |
-| P1.4 | `dde-set --item "Collect NumScans" --value 8`: set, read back, put back | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
-| P2 | Paradigm SDK (if Q1-Q2 say so): `OpenConnection`, `GetStatus`, `GetNamedParamsList`, `CloseConnection` | written when the SDK's documents are here |
+| P1.1 | `session`: the Thermo software installed (versions, folders) and running, its session, pywin32 | OMNIC and Macros\Basic versions named; OMNIC's session known |
+| P1.2 | `session` over SSH | it names the session a chat over SSH runs in, against OMNIC's |
+| P1.3 | `dde-read`: the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
+| P1.4 | `dde-set --item "Collect NumScans" --value 8` (if P1.3 answered) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
+| P1.5 | `menus`: OMNIC's windows and menu bar, every item's command id and state | the macro's item is listed with its id; Collect's items are named |
+| P1.6 | `invoke "<message macro's label>" --seconds 20` | the message appears; the probe sees its dialog open and close; `post.sent` true |
+| P1.7 | `invoke "<ATR collect macro's label>" --seconds 300 --watch-dir <.spa folder>`, sample on the crystal, a person at the PC; then `menus` while a collection started in OMNIC runs | a new `.spa`; every prompt that opened is named with its time; whether the Collect menu's state changes from outside (Q8) |
+| P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
+| P1.9 | STOP (to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
+
+### 1.4 Direction (proposed 2026-12-11; P1.3 decides)
+
+Both routes keep GUIDE.md's shape: a **bridge in OMNIC's desktop session**, started at logon (as dsxt's), which the
+runner and the session window talk to; nothing else reaches OMNIC; `Instrument` keeps its few verbs.
+
+- **Route A, OMNIC's own DDE answers** (GUIDE tier 2 at its best): the bridge holds one DDE conversation. Settings are
+  set and read back by item (GetOMNIC/SetOMNIC); a collection is `CollectSample "<title>" Auto Polling` (Auto: no
+  prompts) with `MenuStatus CollectSample` watched to its end; `StopCollect` for STOP; `Export` of the spectrum to
+  ftirt's folder. Macros\Basic is not needed for ftirt's own work.
+- **Route B, no DDE** (as ls6t with LabSpec's scripts): one fixed OMNIC menu item, "ftirt", runs the macro at one fixed
+  path. Per run, the bridge puts the run's macro there (written by ftirt if Q7 allows, otherwise one of a set of
+  prebuilt macros copied in), looks up the item's command id by its label each time (ids change when menus are edited),
+  posts `WM_COMMAND`, and follows the run by the files the macro writes (a marker at each step, the `.spa`, an export of
+  the parameters it used); the `.spa`'s header is the read-back. STOP is whatever P1.9 finds.
+
+Either way ftirt keeps its own experiment file (preview off, prompts off, its parameters), loads it at the start and
+puts the person's experiment back at the end (`restore`), and refuses to start while OMNIC shows a dialog or collects.
 
 ## 2. The study kinds
 

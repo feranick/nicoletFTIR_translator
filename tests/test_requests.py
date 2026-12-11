@@ -128,6 +128,9 @@ def test_a_busy_omnic_is_refused():
 
 def test_a_spectrum_that_differs_from_what_was_asked_is_unreliable(tmp_path):
     class Fake:
+        def display(self):
+            pass
+
         def export(self, path):
             if path.suffix == ".spa":
                 spa.write(path, "old one", 4000, 400, [0.0] * 10, 64, 64,
@@ -237,3 +240,36 @@ def test_a_dialog_not_answered_in_time_refuses_saying_which(monkeypatch):
     r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
     st = until(ended(r["request"]))
     assert st["state"] == "refused" and "'Smart Accessory Change' was not answered" in st["error"]
+
+
+def test_after_a_stop_the_next_spectrum_is_the_one_exported(chat_answers, monkeypatch):
+    """2026-12-11 17:26-17:29: after STOP the partial stayed selected, and the next spectrum went to OMNIC's invisible
+    DDE window: Export refused. ftirt now shows it first ([Display]) and exports the new one."""
+    from conftest import until
+    from ftir_translator import instrument
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "40")          # the first spectrum lasts long enough to be stopped
+    r = api.run_studies({"bkg": {"kind": "background"}, "s1": {"kind": "spectrum", "title": "first", "scans": 256,
+                                                                  "resolution": 2}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes", "yes"])
+    until(lambda: api.study_status(r["request"]).get("study") == "s1"
+          and api.study_status(r["request"]).get("stage") == "running")
+    api.cancel(r["request"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "stopped" and not st["results"]["s1"]["complete"]
+    port = instrument.Simulated().omnic().p
+    assert port._state()["selected"]["title"] == "first"          # the stopped partial, selected, as OMNIC does
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "1000")
+    r2 = api.run_studies({"s2": {"kind": "spectrum", "title": "second"}}, wait_s=0, inline=True)
+    answer_each(r2["request"], ["yes"])
+    res = until(ended(r2["request"]))["results"]["s2"]
+    assert res["reliable"] and res["file"]["title"] == "second"
+
+
+def test_backgrounds_read_by_the_check_leave_omnics_window(chat_answers):
+    from conftest import until
+    from ftir_translator import instrument
+    r = api.run_studies({"b1": {"kind": "background"}, "b2": {"kind": "background"},
+                         "s": {"kind": "spectrum", "title": "kept"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes", "yes", "yes"])
+    assert until(ended(r["request"]))["state"] == "finished"
+    assert instrument.Simulated().omnic().p._state()["window"] == ["kept"]

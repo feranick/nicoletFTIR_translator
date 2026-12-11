@@ -12,6 +12,11 @@ instrument (2026-12-11):
   export(path)  [Export "<path>"]: the selected spectrum, the format by the extension (.spa, .csv)
   export_background(path)  [DisplayBackground] (the current background into OMNIC's window, selected), then Export
                 (2026-12-11 16:30)
+  display()     [Display]: a spectrum collected over DDE goes to OMNIC's invisible window (InvisibleDDEWindow,
+                Macros\Pro guide); Display moves it into the active window, selected, for Export. Without it Export
+                writes whatever OMNIC has selected: after a STOP, the stopped partial (2026-12-11 17:29)
+  delete_selected()  [DeleteSelectedSpectra]: the selected spectrum out of the window (ftirt's own background display
+                only, after its file was read: instrument._background_check)
 """
 from __future__ import annotations
 
@@ -101,6 +106,18 @@ class Omnic:
     def stop(self) -> None:
         self.p.execute("[StopCollect]")
 
+    def display(self) -> None:
+        self._exec("[Display]")
+
+    def delete_selected(self) -> None:
+        self._exec("[DeleteSelectedSpectra]")
+
+    def _exec(self, cmd: str) -> None:
+        try:
+            self.p.execute(cmd)
+        except DDEError as ex:
+            raise OmnicError(f"OMNIC refused {cmd} ({ex.code}; Result Error {self._result_error()!r})") from ex
+
     def export_background(self, path: Path) -> Path:
         try:
             self.p.execute("[DisplayBackground]")
@@ -130,13 +147,13 @@ class SimPort:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
               "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
               "starting_until": None, "dialog": None,
-              "sample_on_crystal": False}
+              "sample_on_crystal": False, "invisible": None, "window": []}
         st.update(store.read_json(self.path) or {})
         c = st.get("collecting")
         if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
             st["collecting"] = None
-            if c["what"] == "spectrum":
-                st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
+            if c["what"] == "spectrum":           # into OMNIC's invisible DDE window: [Display] shows and selects it
+                st["invisible"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
             else:
                 st["background"] = {"time": c["time"], "resolution": c["resolution"], "scans": c["scans"],
                                     "sample": bool(st.get("sample_on_crystal"))}
@@ -225,10 +242,28 @@ class SimPort:
             st["selected"] = {"title": f"Background, {b['time']}", "scans": b["scans"], "resolution": b["resolution"],
                               "format": "Single Beam", "time": b["time"], "single_beam": True,
                               "sample": b.get("sample", False)}
+            st["window"] = st["window"] + [st["selected"]["title"]]
             st["result_error"] = "OK"
             self._save(st)
             return
-        if command == "[StopCollect]":
+        if command == "[Display]":                   # nothing to move: accepted all the same (2026-12-11 17:34)
+            if st["invisible"]:
+                st["selected"], st["invisible"] = st["invisible"], None
+                st["window"] = st["window"] + [st["selected"]["title"]]
+            st["result_error"] = "OK"
+            self._save(st)
+            return
+        if command == "[DeleteSelectedSpectra]" and st["selected"]:
+            t = st["selected"]["title"]
+            st["window"] = [w for i, w in enumerate(st["window"]) if not (w == t and i == st["window"].index(t))]
+            st["selected"], st["result_error"] = None, "OK"
+            self._save(st)
+            return
+        if command == "[StopCollect]":                # the stopped partial stays, selected (2026-12-11 17:26)
+            c = st["collecting"]
+            if c and c["what"] == "spectrum":
+                st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
+                st["window"] = st["window"] + [c["title"]]
             st["collecting"], st["result_error"] = None, "OK"
             self._save(st)
             return

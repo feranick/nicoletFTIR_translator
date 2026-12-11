@@ -22,6 +22,9 @@ def test_diamond_s_band_and_the_noisy_edge_are_not_the_sample():
 
 def test_the_result_carries_the_warning(tmp_path):
     class Fake:
+        def display(self):
+            pass
+
         def export(self, path):
             if path.suffix == ".spa":
                 spa.write(path, "s", 4000, 400, NOISE, 32, 32,

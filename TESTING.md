@@ -24,7 +24,7 @@ The bridge runs at the PC throughout (`ftirt bridge start`): DDE does not cross 
 | B2 | Preview: `Collect SurveyScan` FALSE, then TRUE | Expt Set's "Preview data collection" follows | passed (P1.13) |
 | B3 | Any request, then `ftirt instrument` | OMNIC's scans, resolution, format and preview as before the request (`restored`) | passed with every request since 15:58 |
 
-## Phase 3: the first collections, a person at the PC (passed, except C5)
+## Phase 3: the first collections, a person at the PC (passed, except C6)
 
 | Test | Steps | Expected | Result |
 |---|---|---|---|
@@ -32,11 +32,12 @@ The bridge runs at the PC throughout (`ftirt bridge start`): DDE does not cross 
 | C2 | A go-ahead answered `no` | that study skipped, the request goes on and ends with the set-up put back | passed 16:18, `20261211_161814_834_9bc7` |
 | C3 | OMNIC closed, then a request | ftirt starts OMNIC, reports its start-up dialog (Smart Accessory Change) until a person answers it, then collects | passed 15:58 (section 2.1b) |
 | C4 | The checks: a background with the film on, then a clean one and a spectrum; a spectrum with nothing on the crystal | the film background flagged (`background_change` over 0.02), the clean one the new reference, the PET spectrum reliable; the empty spectrum flagged flat | passed 16:43 `20261211_164302_517_6f95`, 16:51 `20261211_165111_551_233c`; flat 16:22 `20261211_162246_210_f16a` |
-| C5 | STOP during a collection: `ftirt cancel <request>` about 30 s into a spectrum | OMNIC idle within seconds (`[StopCollect]`), the request `stopped`, the set-up put back; what OMNIC keeps of a stopped collection noted | **to run** (D6 runs it from the chat) |
+| C5 | STOP during a collection: `ftirt cancel <request>` about 30 s into a spectrum | OMNIC idle within seconds (`[StopCollect]`), the request `stopped`, the set-up put back; what OMNIC keeps of a stopped collection noted | passed 17:26 from the chat, `20261211_172447_746_c9e6` (the partial stays, selected); **the next spectrum failed to export** (17:29): .39 |
+| C6 | After C5, another spectrum; then Window1 | exported, its own title, `reliable`; no backgrounds left in Window1 | **to run** (.39) |
 
 ## Phase 4: a chat in single mode, over SSH (2026.12.11.37, .38)
 
-D1-D4 **passed** 2026-12-11 17:06-17:12 (.38): `winsetup check` "the MCP server loads" (labt .21, numpy 2.5.5);
+D1-D4 **passed** 2026-12-11 17:06-17:12 (.38); D5 and D6 passed 17:17-17:25 from a chat (an answer from the chat refused while chat answers are off): `winsetup check` "the MCP server loads" (labt .21, numpy 2.5.5);
 the check from the Mac returned the instrument (reachable, idle) with no password asked; the entry in the Mac's Claude app,
 `ftirt` running and its tools answering (Nicola: "ftirt works fine"). .37's quoted Python path was a PowerShell parse error
 (the PC's SSH shell): .38. dsxt's entry, for comparison: the PC's full name and `dsxt-mcp` on the PATH (its installer).

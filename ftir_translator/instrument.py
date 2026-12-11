@@ -178,6 +178,7 @@ class FTIR(Instrument):
 
     def _read_back(self, o: Omnic, study: dict, folder: Path, name: str) -> dict:
         spa_path, csv_path = folder / f"{name}.spa", folder / f"{name}.csv"
+        o.display()                     # the new spectrum, from OMNIC's invisible DDE window, selected (17:29)
         o.export(spa_path)
         o.export(csv_path)
         h = spa.read(spa_path)
@@ -211,6 +212,11 @@ class FTIR(Instrument):
             new = spa.read(path)
         except (OmnicError, DDEError, OSError, ValueError) as ex:
             return {"background_check": f"not done: {ex}"}
+        if new["title"].startswith("Background"):      # ftirt's own display of it, read: out of OMNIC's window
+            try:
+                o.delete_selected()
+            except (OmnicError, DDEError):
+                pass                                     # left in the window: harmless
         ref_path = config.background_reference()
         out = {"files": {"spa": path.name}}
         try:
@@ -476,6 +482,14 @@ def bridge_verbs(inst: FTIR) -> dict:
         o().export_background(Path(ctx.args["path"]))
         return {"path": ctx.args["path"]}
 
+    def display(ctx):
+        o().display()
+        return {}
+
+    def delete_selected(ctx):
+        o().delete_selected()
+        return {}
+
     verbs = {
         "status": (lambda ctx: inst.status(), 30, 0),
         "settings": (lambda ctx: o().settings(), 15, 0),
@@ -486,6 +500,8 @@ def bridge_verbs(inst: FTIR) -> dict:
         "stop": (stop, 15, 1),
         "export": (export, 60, 1),
         "export_background": (export_background, 60, 1),
+        "display": (display, 30, 1),
+        "delete_selected": (delete_selected, 30, 1),
         "start": (start, 30, 2),
         "launch": (launch, 30, 2),
     }
@@ -533,6 +549,12 @@ class BridgeOmnic:
     def export(self, path: Path) -> Path:
         self._call("export", {"path": str(path)}, timeout_s=60)
         return Path(path)
+
+    def display(self) -> None:
+        self._call("display", {}, timeout_s=30)
+
+    def delete_selected(self) -> None:
+        self._call("delete_selected", {}, timeout_s=30)
 
     def export_background(self, path: Path) -> Path:
         self._call("export_background", {"path": str(path)}, timeout_s=60)

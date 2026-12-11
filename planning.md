@@ -587,3 +587,31 @@ spaces bare (and uses `& "..."` in PowerShell when it has spaces). The entry in 
 ls6t's and phnt's) starts `ftirt-mcp` as the Python's module until the installer (step 9) puts `ftirt-mcp` on the
 machine's PATH, as dsxt's does. Nicola, 17:12: "ftirt works fine". D5-D7 (rules, a request with STOP, OMNIC closed)
 next, from that chat.
+
+**Phase 4 from this chat, 2026-12-11 17:17-17:36** (`TESTING.md` D5, D6, C5):
+- D5 passed: the format and limits as built (the chat worked out the scan ceilings from the estimate: 206 at 1 cm-1,
+  165 at 0.8, 256 from 2); a study with a quoted title and 512 scans refused with both fixes (the time check runs
+  once the other errors are fixed: by design).
+- D6, `20261211_171926_877_2d2f`: background (0.0051 against the 16:53 reference: the new reference), then the film:
+  reliable, absorbance range 0.454, 317 s, OMNIC's settings put back. An answer from the chat was refused (chat
+  answers off): the refusal works; go-aheads answered at the PC.
+- C5 passed, `20261211_172447_746_c9e6`: STOP from the chat 38.8 s into a spectrum; the request `stopped`, OMNIC idle,
+  its settings put back. **What OMNIC keeps:** the partial spectrum, in its Collect Sample window frozen at 13/32
+  scans, then in Window1, selected; no dialog.
+- **Found: the next spectrum after a STOP failed**, `20261211_172651_236_8537`: collected (96 s), then `[Export]`
+  refused, "This command cannot be used with the current number of selected spectra": OMNIC had made an empty
+  Window2 active; Window1 held every spectrum and every background ftirt had displayed today, the stopped partial
+  selected. The spectrum itself was not found. **Cause:** a spectrum collected over DDE goes to OMNIC's invisible
+  window (InvisibleDDEWindow, Macros\\Pro guide); `[Display]` moves it into the active window, selected (VT-IR
+  Wizard, another OMNIC DDE tool, sends `[Display]` before each `[Export]`). ftirt had relied on OMNIC's selection.
+  `[Display]` probed 17:34: accepted (`ok`); it had nothing to move by then, and `[Export]` wrote the selected
+  partial (title "PET film STOP test"; the header says 32 scans: the scans asked, not done; the history says
+  neither). Noise 3800-3950 cm-1: 3.83e-4 against 3.07e-4 for the 32-scan film (ratio 1.25: not conclusive).
+- **2026.12.11.39:** `[Display]` before each spectrum's export; the exported title already must match (else
+  `unreliable`); each background ftirt displays for its check leaves the window after its file is read
+  (`[DeleteSelectedSpectra]`, only when the exported title starts with "Background"). The simulator now does what
+  OMNIC did (the invisible window, the stopped partial selected). **To check at the instrument:** a normal spectrum
+  (is it shown twice?), then STOP and a spectrum after it (exported, right title), and Window1 without backgrounds.
+- Seen in Window1: the spectra titled "PET film" today are not all one material. 17:21's is polyethylene (CH2 at
+  2915/2848, 1472/1463, 730/719; no carbonyl); the first, 15:58, is something else (broad 3300, strong near 1030).
+  The ATR sees only the side touching the crystal.

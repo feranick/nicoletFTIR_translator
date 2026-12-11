@@ -9,7 +9,7 @@
 #       A setting only: nothing is collected or run.
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Collect "ftirt P1.10" [-Watch 180] [-StopAfter S]
 #       P1.10 / P1.12: COLLECTS A SAMPLE SPECTRUM (a person at the PC, the sample in place) after you type `go`:
-#       [CollectSample "<title>" Auto Polling], then MenuStatus CollectSample and Result Current watched until the
+#       [CollectSample "<title>" Auto Polling], then MenuStatus CollectSample and Result Error watched until the
 #       collection ends (or -Watch seconds); with -StopAfter, [StopCollect] is sent that many seconds in.
 #   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Export C:\Users\<you>\ftir_probe\p1_11.csv
 #       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
@@ -24,7 +24,7 @@
 #   -Yes: no typed `set` / `go` (the command line is the go-ahead); dde_desktop.ps1 uses it from SSH.
 [CmdletBinding()]
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
-                           "Collect NumDataPts", "MenuStatus CollectSample"),
+                           "Collect NumDataPts", "MenuStatus CollectSample", "Result Error"),
       [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
       [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec, [double]$Poll = 0, [switch]$OneConv)
 
@@ -216,7 +216,7 @@ if ($Poll -gt 0) {
     if (-not $Yes -and (Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
     $t0 = Get-Date
     "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000, [bool]$AnsiExec) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
-    "  Result Current: " + (Get-Omnic "Result Current")
+    "  Result Error: " + (Get-Omnic "Result Error") + "   (where OMNIC keeps a command's error: Macros\Basic guide, ch. 9)"
     if ($Collect -or $cmd -match 'Collect(Sample|Background)') {
         # every poll goes to a log file as it happens (a crash still leaves the last call there), and a line is
         # printed at each change and every 5 s
@@ -231,10 +231,10 @@ if ($Poll -gt 0) {
             $el = ((Get-Date) - $t0).TotalSeconds
             Add-Content -Path $logFile -Value ("{0:N1} s  request MenuStatus" -f $el)
             $st = [OmnicDde]::Get("MenuStatus CollectSample")
-            Add-Content -Path $logFile -Value ("{0:N1} s  MenuStatus {1}; request Result Current" -f $el, $st)
-            $rc = [OmnicDde]::Get("Result Current")
-            Add-Content -Path $logFile -Value ("{0:N1} s  Result Current {1}" -f $el, $rc)
-            $now = "MenuStatus $st   Result Current $rc"
+            Add-Content -Path $logFile -Value ("{0:N1} s  MenuStatus {1}; request Result Error" -f $el, $st)
+            $rc = [OmnicDde]::Get("Result Error")
+            Add-Content -Path $logFile -Value ("{0:N1} s  Result Error {1}" -f $el, $rc)
+            $now = "MenuStatus $st   Result Error $rc"
             if ($now -ne $last -or $el - $lastShown -ge 5) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now; $lastShown = $el }
             if ($st -eq "= 'Disabled'") { $busy = $true }
             elseif ($busy -and $st -eq "= 'Enabled'") { "{0,7:N1} s  the collection ended" -f $el; break }

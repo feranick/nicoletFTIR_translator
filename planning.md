@@ -234,7 +234,23 @@ installer's size (Nicola's rule).
 **P1.12, 2026-12-11 14:16:33** (`-Collect "ftirt P1.12" -StopAfter 5`, Preview off): accepted (`ok`, 0.14 s),
 MenuStatus Disabled from 0.2 s; `[StopCollect]` sent at 5.5 s, accepted (`ok`, 0.14 s, on a conversation of its own
 beside the watch's); **MenuStatus Enabled at 6.2 s: STOP by DDE takes effect in under a second.** What OMNIC keeps of
-a stopped collection (a partial spectrum, none, a dialog): to see. So `Instrument.stop_now` is `[StopCollect]`. Next: the same command with Preview off, each poll logged to a file.
+a stopped collection (a partial spectrum, none, a dialog): to see. So `Instrument.stop_now` is `[StopCollect]`.
+
+**The Macros\Basic User's Guide (2307, `OMNIC_Macros_Basic_UG`, read 2026-12-11: chapter 9 and the Open Experiment
+task in full; the rest searched for preview, experiment, LoadParameters, DDE, Result Error and prompt).** It does not
+list OMNIC's DDE commands and parameters (it sends to the Macros\Pro User's Guide), but:
+
+- Its *OMNIC DDE* task has a **Find** button that searches every parameter and command OMNIC knows, by part of the
+  name: **how to find, on the PC, the parameter for Preview and the command that loads an experiment** (and their
+  arguments).
+- **Errors of a command sent without Invoke are kept in the parameter `Result Error`**, to read after it; `Result
+  Current` is not that (it read `Error` all along). The bridge reads `Result Error` after each command.
+- `Polling` returns at once and `MenuStatus CollectSample` stays Disabled until the collection is finished: the
+  method found at P1.10, as documented.
+- It says `Auto` goes with `Invoke`; `Auto` without `Invoke` worked here (P1.10): a difference to keep in mind.
+- The *Open Experiment* task opens an experiment file with chosen parameter groups (Collect, Bench...); its DDE
+  command (likely `LoadParameters`, from the DDE manual's list) to confirm with Find. A macro option, "Reset OMNIC
+  Parameters When Macro Ends", puts OMNIC's parameters back: what ftirt's `restore` does by DDE. Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

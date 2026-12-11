@@ -173,7 +173,7 @@ class FTIR(Instrument):
                              "OMNIC?")
         out = {"seconds": seconds, "settings": {k: v["read"] for k, v in applied.items()}}
         if what == "background":
-            return {**out, "reliable": True}
+            return {**out, "reliable": True, **self._background_check(o, study, Path(folder), name)}
         return {**out, **self._read_back(o, study, Path(folder), name)}
 
     def _read_back(self, o: Omnic, study: dict, folder: Path, name: str) -> dict:
@@ -201,6 +201,36 @@ class FTIR(Instrument):
                 "file": {k: h[k] for k in ("title", "points", "x_first", "x_last", "scans", "background_scans",
                                            "resolution", "final_format", "background_time")},
                 "y_range": [round(float(np.min(y)), 6), round(float(np.max(y)), 6)] if len(y) else None}
+
+    def _background_check(self, o, study: dict, folder: Path, name: str) -> dict:
+        """The new background exported and compared with the last clean one (checks.background_change); a clean one
+        becomes the reference. Never fails the study: a check that cannot run says why."""
+        path = folder / f"{name}.spa"
+        try:
+            o.export_background(path)
+            new = spa.read(path)
+        except (OmnicError, DDEError, OSError, ValueError) as ex:
+            return {"background_check": f"not done: {ex}"}
+        ref_path = config.background_reference()
+        out = {"files": {"spa": path.name}}
+        try:
+            ref = spa.read(ref_path)
+        except (OSError, ValueError):
+            ref = None
+        change = checks.background_change(new["x"], new["y"], ref["x"], ref["y"]) if ref else None
+        threshold = float(study.get("background_change", 0.02))
+        warn = checks.background_warning(change, threshold, ref["title"] if ref else "")
+        if change is not None:
+            out["background_change"] = round(change, 4)
+        if warn:
+            out["warnings"] = [warn]
+            out["background_check"] = "kept the last clean background as the reference"
+        else:
+            ref_path.parent.mkdir(parents=True, exist_ok=True)
+            ref_path.write_bytes(path.read_bytes())
+            out["background_check"] = ("clean: now the reference" if ref and change is not None else
+                                       "no earlier background to compare at these settings: now the reference")
+        return out
 
     def stop_now(self) -> None:
         try:
@@ -442,6 +472,10 @@ def bridge_verbs(inst: FTIR) -> dict:
         o().export(Path(ctx.args["path"]))
         return {"path": ctx.args["path"]}
 
+    def export_background(ctx):
+        o().export_background(Path(ctx.args["path"]))
+        return {"path": ctx.args["path"]}
+
     verbs = {
         "status": (lambda ctx: inst.status(), 30, 0),
         "settings": (lambda ctx: o().settings(), 15, 0),
@@ -451,6 +485,7 @@ def bridge_verbs(inst: FTIR) -> dict:
         "apply": (lambda ctx: o().apply(ctx.args["want"]), 30, 1),
         "stop": (stop, 15, 1),
         "export": (export, 60, 1),
+        "export_background": (export_background, 60, 1),
         "start": (start, 30, 2),
         "launch": (launch, 30, 2),
     }
@@ -497,6 +532,10 @@ class BridgeOmnic:
 
     def export(self, path: Path) -> Path:
         self._call("export", {"path": str(path)}, timeout_s=60)
+        return Path(path)
+
+    def export_background(self, path: Path) -> Path:
+        self._call("export_background", {"path": str(path)}, timeout_s=60)
         return Path(path)
 
 

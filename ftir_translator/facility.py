@@ -76,7 +76,8 @@ INSTRUMENT = Instrument(
     home=config.home, facility_dir=config.facility_dir,
     profile=profile.load, profile_path=config.profile_path,
     limits=LIMITS, kinds=studies.KINDS, default_kinds=studies.DEFAULT_KINDS,
-    live_names=("lock.json", "lock.json.lock", "sim_lock.json", "sim_lock.json.lock", "bridge"),
+    live_names=("lock.json", "lock.json.lock", "sim_lock.json", "sim_lock.json.lock", "bridge",
+                "background_reference.spa", "sim_background_reference.spa"),
     init_skip=("lock.json", "lock.json.lock", "sim_lock.json", "sim_lock.json.lock", "bridge", "omnic_exe.json"),
     tools=_LazyTools(), instrument_name=lambda: "Thermo Nicolet iS5 FTIR",
     lock_holder=_holder, cancel=_cancel, reach_check=_reach)

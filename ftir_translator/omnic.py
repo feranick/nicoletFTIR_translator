@@ -10,6 +10,8 @@ instrument (2026-12-11):
   start(...)    [CollectSample|CollectBackground "<title>" Auto Polling], then Result Error (OK)
   stop()        [StopCollect]: idle again within a second (P1.12)
   export(path)  [Export "<path>"]: the selected spectrum, the format by the extension (.spa, .csv)
+  export_background(path)  [DisplayBackground] (the current background into OMNIC's window, selected), then Export
+                (2026-12-11 16:30)
 """
 from __future__ import annotations
 
@@ -99,6 +101,14 @@ class Omnic:
     def stop(self) -> None:
         self.p.execute("[StopCollect]")
 
+    def export_background(self, path: Path) -> Path:
+        try:
+            self.p.execute("[DisplayBackground]")
+        except DDEError as ex:
+            raise OmnicError(f"OMNIC refused [DisplayBackground] ({ex.code}; Result Error {self._result_error()!r})"
+                             ) from ex
+        return self.export(path)
+
     def export(self, path: Path) -> Path:
         cmd = f'[Export "{path}"]'
         try:
@@ -119,7 +129,8 @@ class SimPort:
     def _state(self) -> dict:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
               "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
-              "starting_until": None, "dialog": None}
+              "starting_until": None, "dialog": None,
+              "sample_on_crystal": False}
         st.update(store.read_json(self.path) or {})
         c = st.get("collecting")
         if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
@@ -127,7 +138,8 @@ class SimPort:
             if c["what"] == "spectrum":
                 st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
             else:
-                st["background"] = {"time": c["time"], "resolution": c["resolution"], "scans": c["scans"]}
+                st["background"] = {"time": c["time"], "resolution": c["resolution"], "scans": c["scans"],
+                                    "sample": bool(st.get("sample_on_crystal"))}
             self._save(st)
         return st
 
@@ -208,6 +220,14 @@ class SimPort:
             st["result_error"] = "OK"
             self._save(st)
             return
+        if command == "[DisplayBackground]" and st["background"]:
+            b = st["background"]
+            st["selected"] = {"title": f"Background, {b['time']}", "scans": b["scans"], "resolution": b["resolution"],
+                              "format": "Single Beam", "time": b["time"], "single_beam": True,
+                              "sample": b.get("sample", False)}
+            st["result_error"] = "OK"
+            self._save(st)
+            return
         if command == "[StopCollect]":
             st["collecting"], st["result_error"] = None, "OK"
             self._save(st)
@@ -229,7 +249,12 @@ class SimPort:
         a = sum(h * np.exp(-((x - c) / w) ** 2) for c, h, w in ((2917, 0.3, 15), (2849, 0.2, 12), (1730, 0.5, 10),
                                                                (1465, 0.15, 8), (1170, 0.35, 20)))
         a = a + np.random.default_rng(0).normal(0, 1e-3, n)
-        y = a if s["format"] == "Absorbance" else 100 * 10 ** (-a)
+        if s.get("single_beam"):                    # a background: the source and the optics, times what is on it
+            sb = 15 * np.exp(-((x - 1400) / 900) ** 2) + 4 * np.exp(-((x - 2800) / 400) ** 2) + 0.1
+            noise = np.random.default_rng(int(time.time() * 1e3) % 2**32).normal(0, 2e-4, n)
+            y = sb * 10 ** (-(a if s.get("sample") else 0) - noise)
+        else:
+            y = a if s["format"] == "Absorbance" else 100 * 10 ** (-a)
         if path.suffix.lower() == ".csv":
             np.savetxt(path, np.column_stack([x[::-1], y[::-1]]), fmt="%e", delimiter=",", newline="\r\n")
             return

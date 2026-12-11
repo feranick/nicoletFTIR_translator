@@ -34,6 +34,7 @@ def _collect(what: str):
     def run(inst, name: str, study: dict, prof: dict, folder: Path, stopped) -> dict:
         s = S.resolved(name, study, prof)
         s["flat_absorbance"] = float(prof["collect"].get("flat_absorbance", 0.02))
+        s["background_change"] = float(prof["collect"].get("background_change", 0.02))
         return inst.collect(what, s, folder, name, stopped)
     return run
 

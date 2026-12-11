@@ -529,3 +529,28 @@ points, 4000.001-400.0363 cm-1, 32 scans, single beam 0.107-16.195 (as OMNIC's a
 normalized ...". **So ftirt can export each background it collects and compare it.** OMNIC's window (Nicola's
 screenshot) held the 16:18:59 background (the sample on the crystal) beside the clean 16:24:44 one: alike except
 around 1000-1300 cm-1, where PET absorbs. To calibrate the check: that one and a clean one exported (asked).
+
+**The background check calibrated, 2026-12-11** (the four backgrounds Nicola exported: 16:06, 16:18 with the PET
+film left on, 16:23 and 16:24; each 29,869 points, 32 scans, 1 cm-1). Compared as absorbance, -log10(new/reference),
+its range (0.5-99.5 percentile) between 650 and 4000 cm-1 outside diamond's 1900-2300 band:
+
+| new vs reference | range | |
+|---|---|---|
+| 16:06 vs 16:24 (both clean, 18 min apart) | 0.0034 | clean |
+| 16:23 vs 16:24 | 0.0 | the same background exported twice |
+| 16:18 (film on) vs 16:24 | 0.209 | flagged; strongest at 1000-1150 cm-1 (0.23), PET's C-O bands |
+| 16:18 vs 16:06 | 0.208 | flagged |
+
+Leaving out the atmosphere (CO2, water) or smoothing changes neither much (clean 0.0016-0.002; film 0.203-0.208), so
+the check uses the plain range. Threshold `collect.background_change` 0.02: six times the clean drift, a tenth of a
+film's bands.
+
+**The background check, 2026.12.11.34:** after each background, ftirt exports it (`[DisplayBackground]`, then
+`[Export <request>/<name>.spa]`; the bridge verb `export_background`) and compares it with the last clean one,
+`background_reference.spa` (a facility PC: `live\`, the instrument's, shared by every account; else `~/ftirt`). Over
+the threshold: a warning in the result ("this background has bands against the last clean one ...: Was something on
+the crystal? Collect the background again with the crystal clean before any spectrum"), `background_change`, and the
+reference kept. Under it, or with no reference at these settings (another resolution or range): this background
+becomes the reference. A warning, not a refusal, like the flat check: the go-ahead for the spectrum still comes from a
+person, who now sees the warning first. A check that cannot run says why (`background_check: not done: ...`) and
+fails nothing. Not yet run at the instrument: the next request's background is the first (it becomes the reference).

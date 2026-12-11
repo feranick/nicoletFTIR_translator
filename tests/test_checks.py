@@ -31,3 +31,43 @@ def test_the_result_carries_the_warning(tmp_path):
     out = instrument.FTIR()._read_back(Fake(), {"title": "s", "scans": 32, "resolution": 1.0,
                                                "format": "absorbance", "flat_absorbance": 0.02}, tmp_path, "s")
     assert out["reliable"] and "flat" in out["warnings"][0] and out["absorbance_span"] < 0.02
+
+
+def _set_sample(on: bool):
+    from ftir_translator import instrument as I
+    port = I.Simulated().omnic().p
+    st = port._state()
+    st["sample_on_crystal"] = on
+    port._save(st)
+
+
+def test_a_background_with_something_on_the_crystal_is_flagged(chat_answers):
+    from conftest import until
+    from test_requests import answer_each, ended
+    from ftir_translator import api, config
+
+    def background():
+        r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+        answer_each(r["request"], ["yes"])
+        return until(ended(r["request"]))["results"]["bkg"]
+
+    first = background()                                                   # no reference yet: it becomes one
+    assert first["background_check"].startswith("no earlier background") and config.background_reference().exists()
+    ref = config.background_reference().read_bytes()
+    second = background()                                                  # clean again: the new reference
+    assert second["background_check"] == "clean: now the reference" and second["background_change"] < 0.02
+    _set_sample(True)                                                      # the 16:18 mistake: the sample left on
+    bad = background()
+    assert bad["background_change"] > 0.2 and "Was something on the crystal" in bad["warnings"][0]
+    assert bad["background_check"] == "kept the last clean background as the reference"
+    assert config.background_reference().read_bytes() != ref and spa.read(config.background_reference())
+    _set_sample(False)
+
+
+def test_background_change_against_a_reference():
+    sb = 15 * np.exp(-((X - 1400) / 900) ** 2) + 0.1
+    clean = sb * 10 ** (-NOISE)
+    assert checks.background_change(X, clean, X, sb) < 0.02
+    with_sample = sb * 10 ** (-BANDS)
+    assert checks.background_change(X, with_sample, X, sb) > 0.1
+    assert checks.background_change(X[::2], clean[::2], X, sb) is None                 # another resolution

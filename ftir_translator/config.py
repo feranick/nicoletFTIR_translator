@@ -85,6 +85,15 @@ def bridge_dir() -> Path:
     return home() / "bridge"
 
 
+def background_reference() -> Path:
+    """The last clean background (the background check's reference): the instrument's, so on a facility PC in
+    live\\, shared by every account; else this account's home. The simulator's apart."""
+    name = ("sim_" if simulated() else "") + "background_reference.spa"
+    if facility_active():
+        return facility_dir() / "live" / name
+    return home() / name
+
+
 def lock_path() -> Path:
     """The instrument lock's record (labt's InstrumentLock adds <name>.lock beside it): on a facility PC in live\\,
     shared by every account (one request at a time, whoever's); else this account's home. The simulator's apart."""

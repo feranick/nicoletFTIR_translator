@@ -38,7 +38,9 @@ only with the person's own answer, never your own, and only if answer_in lists t
 samples asks before each one. STOP: cancel, at once, whenever the person asks; never ask "are you sure" first.
 
 Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
-files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum.
+files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum, and
+report every `warnings` entry to the person (a flat spectrum: nothing on the crystal?; a background with bands: the
+crystal was not clean, so collect the background again before any spectrum).
 
 Limits come from the profile a person reviewed; you cannot change them. On a shared facility PC (a session paired
 through labt-client) the limits are this account's, set by the instrument's admin: a refusal says so and whom to

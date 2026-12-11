@@ -11,6 +11,7 @@ What is decided, what is next, and what was found at the instrument (with the da
 | Instrument | Nicolet iS5, firmware 3.02 (the Breakerspace iS5) |
 | Software | **OMNIC 9.13.1256**, driver 9.13.1229 (OMNIC's About box); experiment `default.exp` (Transmission) open |
 | Scripting | **OMNIC Macros\Basic** (its About box: version 10.0, 2016-09-21; the co-developer reports 10.1.8: to settle from the file's version, P1.1) |
+| DDE | **OMNIC answers DDE itself, without Macros\Pro** (P1.3, 2026-12-11): service `OMNIC`, topic `Spectra` only (no `System` topic) |
 | Not here | OMNIC Paradigm (so its SDK, 1.1's first row, does not apply); **Macros\Pro not confirmed**: OMNIC's DDE utility says it cannot find Macros\Pro, and the original quote lists Basic only |
 
 What the co-developer found at the PC (2026-12-11, by hand and with a PowerShell probe; to be added to `tools/` and
@@ -55,7 +56,7 @@ instrument's owner: Q5).
 |---|---|---|
 | Q1 | Which software, at which version | **answered** (1.0): OMNIC 9.13.1256 with Macros\Basic; Paradigm and its SDK do not apply |
 | Q2 | Paradigm SDK licence | does not apply |
-| Q3 | **Does OMNIC itself answer DDE (service `OMNIC`, topic `Spectra`) without Macros\Pro?** The DDE server is documented as OMNIC's own (Word and Excel macros use it); Macros\Pro is a Visual Basic library on top of it, so the utility's "cannot find Macros\Pro" may be that utility's own need. If it answers: which parameters read back after a set, and what `StopCollect` stops | P1.3, P1.4; the Macros\Basic and DDE documents |
+| Q3 | **Answered for reading (P1.3, 2026-12-11): yes.** Was: does OMNIC itself answer DDE (service `OMNIC`, topic `Spectra`) without Macros\Pro?** The DDE server is documented as OMNIC's own (Word and Excel macros use it); Macros\Pro is a Visual Basic library on top of it, so the utility's "cannot find Macros\Pro" may be that utility's own need. If it answers: which parameters read back after a set, and what `StopCollect` stops | P1.3, P1.4; the Macros\Basic and DDE documents |
 | Q4 | OMNIC's session and rights: the bridge must run in OMNIC's desktop session (DDE and window messages do not cross sessions), and at OMNIC's integrity level or above (Windows' UIPI blocks most messages from a lower-integrity sender to an elevated window) | P1.1, P1.2; P1.6 (`post` result) |
 | Q5 | The accessory (ATR: which crystal; transmission), the detector, the usual parameters (resolution, scans, range, format), and what users may change | the instrument's owner |
 | Q6 | The `.spa` a collection leaves: where, its name, what its header holds (to report what was really collected) | P1.7, then the file |
@@ -74,7 +75,7 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 |---|---|---|
 | P1.1 | `session`: the Thermo software installed (versions, folders) and running, its session, pywin32 | OMNIC and Macros\Basic versions named; OMNIC's session known |
 | P1.2 | `session` over SSH | it names the session a chat over SSH runs in, against OMNIC's |
-| P1.3 | `tools/dde_check.ps1` (PowerShell, nothing to install; or `dde-read`): the DDE servers of OMNIC's session, OMNIC's `System` topic, the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
+| P1.3 **passed** | `tools/dde_check.ps1` (PowerShell, nothing to install; or `dde-read`): the DDE servers of OMNIC's session, OMNIC's `System` topic, the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
 | P1.4 | `dde-set --item "Collect NumScans" --value 8` (if P1.3 answered) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
 | P1.5 | `menus`: OMNIC's windows and menu bar, every item's command id and state | the macro's item is listed with its id; Collect's items are named |
 | P1.6 | `invoke "<message macro's label>" --seconds 20` | the message appears; the probe sees its dialog open and close; `post.sent` true |
@@ -82,7 +83,26 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
 | P1.9 | STOP (to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
 
-### 1.4 Direction (proposed 2026-12-11; P1.3 decides)
+### 1.3.1 Results
+
+**P1.3, 2026-12-11 12:36, `tools/dde_check.ps1` (2026.12.11.4) pasted into PowerShell on the FTIR PC's desktop.**
+PowerShell (64-bit) and `omnic32.exe` (pid 17824, "OMNIC - [Window1]") both in session 8. DDE servers of the session:
+`OMNIC | Spectra`, `Folders | AppProperties`, `PROGMAN | PROGMAN`, `Shell | AppProperties` (OMNIC offers no `System`
+topic: `NO_CONV_ESTABLISHED`). Requests on `OMNIC | Spectra`, OMNIC idle:
+
+| Item | Answer |
+|---|---|
+| `Collect NumScans` | `32` |
+| `Collect Resolution` | `1.000000` |
+| `Collect FinalFormat` | `%Transmittance` |
+| `Collect BackgroundHandling` | `AfterTime` |
+| `Collect NumDataPts` | `25926` |
+| `MenuStatus CollectSample` | `Enabled` (idle) |
+
+To check against Experiment Setup (Q5). Pasted, the script ran line by line (its `else` on a line of its own failed,
+harmlessly); from 2026.12.11.5 it is run as a file, and `-Item -Value` does P1.4.
+
+### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 
 Both routes keep GUIDE.md's shape: a **bridge in OMNIC's desktop session**, started at logon (as dsxt's), which the
 runner and the session window talk to; nothing else reaches OMNIC; `Instrument` keeps its few verbs.

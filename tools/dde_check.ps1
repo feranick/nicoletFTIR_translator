@@ -1,10 +1,15 @@
-# dde_check.ps1 - ftirt probe P1.3: does OMNIC 9 answer DDE (service OMNIC, topics System and Spectra) without
-# Macros\Pro? Read only: it lists the DDE servers of this desktop session and requests a few items; it sets,
-# collects and runs nothing. Windows PowerShell 5.1, nothing to install.
-# Run it on the FTIR PC's desktop (not over SSH), OMNIC open and idle, PowerShell started the same way as OMNIC
-# (as administrator only if OMNIC is). Paste it into a fresh PowerShell window, or:
-#   powershell -ExecutionPolicy Bypass -File dde_check.ps1
-# planning.md 1.3 (P1.3) says what counts as passed.
+# dde_check.ps1 - ftirt probes P1.3 and P1.4: OMNIC 9's own DDE (service OMNIC, topic Spectra), without Macros\Pro.
+# Windows PowerShell 5.1, nothing to install. Run it on the FTIR PC's desktop (not over SSH), OMNIC open and idle,
+# PowerShell started the same way as OMNIC (as administrator only if OMNIC is). planning.md 1.3 says what counts as
+# passed. Save it as a file and run it (a pasted script runs line by line):
+#   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1
+#       P1.3, read only: the session's DDE servers and a few Collect items (or -Items "Collect NumScans","...")
+#   powershell -ExecutionPolicy Bypass -File .\dde_check.ps1 -Item "Collect NumScans" -Value 8
+#       P1.4: reads the item, sets it after you type `set`, reads it back, puts the first value back, reads that.
+#       A setting only: nothing is collected or run.
+param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
+                           "Collect NumDataPts", "MenuStatus CollectSample"),
+      [string]$Item, [string]$Value)
 
 Add-Type -TypeDefinition @'
 using System;
@@ -87,6 +92,16 @@ public static class OmnicDde {
         DdeDisconnect(conv);
         return v;
     }
+    public static string Poke(string svc, string topic, string item, string value) {
+        IntPtr conv = DdeConnect(id, Hsz(svc), Hsz(topic), IntPtr.Zero);
+        if (conv == IntPtr.Zero) return "no conversation (" + Err() + ")";
+        byte[] data = Encoding.Default.GetBytes(value + "\0");
+        uint res;
+        IntPtr h = DdeClientTransaction(data, (uint)data.Length, conv, Hsz(item), 1, 0x4090, 5000, out res);   // XTYP_POKE
+        string v = h == IntPtr.Zero ? "refused (" + Err() + ")" : "ok";
+        DdeDisconnect(conv);
+        return v;
+    }
 }
 '@
 
@@ -94,18 +109,29 @@ if (-not [OmnicDde]::Init()) { "DdeInitialize failed"; return }
 $me = Get-Process -Id $PID
 "This PowerShell: session $($me.SessionId), $([IntPtr]::Size * 8)-bit, $((Get-Date).ToString('s'))"
 $om = Get-Process omnic32 -ErrorAction SilentlyContinue
-if ($om) { $om | ForEach-Object { "OMNIC: omnic32.exe pid $($_.Id), session $($_.SessionId), $($_.MainWindowTitle)" } }
-else { "OMNIC: omnic32.exe is not running in any session this account can see" }
+if ($om) { $om | ForEach-Object { "OMNIC: omnic32.exe pid $($_.Id), session $($_.SessionId), $($_.MainWindowTitle)" } } else { "OMNIC: omnic32.exe is not running in any session this account can see" }
 
-""; "DDE servers answering in this session (service | topic):"
-[OmnicDde]::Servers() | Sort-Object -Unique | ForEach-Object { "  $_" }
-
-""; "OMNIC | System:"
-foreach ($i in "Topics", "SysItems", "Formats", "Status") { "  $i " + [OmnicDde]::Request("OMNIC", "System", $i) }
-
-""; "OMNIC | Spectra:"
-foreach ($i in "Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
-               "Collect NumDataPts", "MenuStatus CollectSample") {
-    "  $i " + [OmnicDde]::Request("OMNIC", "Spectra", $i)
+if ($Item) {
+    if (-not $Value) { "give -Value with -Item"; [OmnicDde]::Done(); return }
+    $before = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
+    ""; "  $Item before: $before"
+    if (-not $before.StartsWith("= '")) { [OmnicDde]::Done(); return }
+    $first = $before.Substring(3, $before.Length - 4)
+    if ((Read-Host "It will be set to '$Value', read back and put back to '$first'. Type set to go on") -ne "set") {
+        "not set"; [OmnicDde]::Done(); return
+    }
+    "  set '$Value': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $Value)
+    $after = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
+    "  read back: $after"
+    "  put back '$first': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $first)
+    $final = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
+    "  read back: $final"
+    ""; "read_back_matches: $($after -eq "= '$Value'")   put_back_matches: $($final -eq $before)"
+    "(read_back_matches may be False only because OMNIC writes the number its own way, e.g. 8 as 8.000000: compare by eye)"
+} else {
+    ""; "DDE servers answering in this session (service | topic):"
+    [OmnicDde]::Servers() | Sort-Object -Unique | ForEach-Object { "  $_" }
+    ""; "OMNIC | Spectra:"
+    foreach ($i in $Items) { "  $i " + [OmnicDde]::Request("OMNIC", "Spectra", $i) }
 }
 [OmnicDde]::Done()

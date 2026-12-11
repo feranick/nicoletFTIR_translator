@@ -32,4 +32,5 @@
 | 2026.12.11.28 | The first full request on the iS5 (15:58-16:13, `20261211_155831_514_55e4`): OMNIC started by ftirt, a background and a spectrum each after its go-ahead (97.2 s, 96.1 s), the spectrum reliable by its .spa, OMNIC's settings put back (`planning.md` section 3). |
 | 2026.12.11.29 | A backslash in `config.py`'s description no longer warns (the SyntaxWarning at `ftirt bridge start`, 16:14). The bridge started on the iS5's PC from `ftirt bridge start` (an Interactive task, Running for WIN\ferralis). |
 | 2026.12.11.30 | Over SSH, `ftirt instrument` reaches OMNIC through the bridge (16:17): what DDE alone could not (P1.2). |
+| 2026.12.11.31 | A full request over SSH through the bridge (16:22-16:27, `20261211_162246_210_f16a`): both go-aheads from SSH, the spectrum reliable by its .spa, settings put back; two checks proposed (background against the last good one, a spectrum with nothing in contact). |
 

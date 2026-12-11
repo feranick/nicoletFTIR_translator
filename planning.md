@@ -497,3 +497,19 @@ through it (`bridge.log`: `status ok 0.01s from brkrspc-ftir`); **over SSH from 
 read: what P1.2 could not do. Over SSH `ftirt` is not on the PATH (pip's Python314\Scripts is on the desktop's only):
 the full path, or that folder on the account's PATH, until the installer (step 9) puts the commands on the
 machine's PATH.
+
+**A full request over SSH, through the bridge, 2026-12-11 16:18-16:27** (Nicola's Mac, `ssh ferralis@brkrspc-ftir
+...\ftirt.exe run|confirm|study-status`): `20261211_161814_834_9bc7`: the background was collected with the sample
+still on the crystal (the go-ahead answered "yes" from SSH without looking): its spectrum's go-ahead answered "no"
+(skipped), the request ended, OMNIC's background spoiled until the next. **`20261211_162246_210_f16a`**: background
+98.6 s (16:24:44), spectrum "PET film" 97.8 s, `reliable: true` (the `.spa`: 29,869 points, 32 scans, 1 cm-1,
+Absorbance), settings put back, go-aheads answered in 21 s and 25 s, 244 s in all. **The path works from SSH end to
+end.** But its absorbance is nearly flat (-0.037 to 0.011, against 0.22 at 16:13): **no sample on the crystal**
+(Nicola, 16:27: the go-ahead answered "yes" from SSH, the sample not put on). Twice in ten minutes a remote "yes"
+did not match the crystal: the reason for the two checks below. Each `ssh` line returns at once; the request runs on the PC by itself (Nicola took that
+for "not running" at first).
+
+Two checks to add (proposed to Nicola, 16:22 and 16:27): **a background compared with the last good one** (an empty
+diamond-ATR single beam has a known shape; a sample on the crystal adds bands: the 16:18 mistake), and **a spectrum
+with no band above a threshold flagged** (nothing in contact), each a warning in the result with its reason;
+`answer_in`'s "(at the PC)" for the command line is wrong over SSH: to say "the command line, as this account".

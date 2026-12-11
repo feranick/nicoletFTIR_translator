@@ -74,7 +74,7 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 |---|---|---|
 | P1.1 | `session`: the Thermo software installed (versions, folders) and running, its session, pywin32 | OMNIC and Macros\Basic versions named; OMNIC's session known |
 | P1.2 | `session` over SSH | it names the session a chat over SSH runs in, against OMNIC's |
-| P1.3 | `dde-read`: the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
+| P1.3 | `tools/dde_check.ps1` (PowerShell, nothing to install; or `dde-read`): the DDE servers of OMNIC's session, OMNIC's `System` topic, the default Collect items and `MenuStatus CollectSample` | **decides the route (1.4)**: each answers with what Experiment Setup shows, or the connection is refused |
 | P1.4 | `dde-set --item "Collect NumScans" --value 8` (if P1.3 answered) | `read_back_matches` and `put_back_matches` true, and Experiment Setup shows the first value again |
 | P1.5 | `menus`: OMNIC's windows and menu bar, every item's command id and state | the macro's item is listed with its id; Collect's items are named |
 | P1.6 | `invoke "<message macro's label>" --seconds 20` | the message appears; the probe sees its dialog open and close; `post.sent` true |

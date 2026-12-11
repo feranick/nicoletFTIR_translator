@@ -164,6 +164,27 @@ client (`DdeInitializeW`) but sent ANSI bytes, so after Windows' conversion OMNI
 once. From 2026.12.11.8 `Execute` sends Unicode (format 0, as DDEML examples do); `-AnsiExec` keeps the old way to
 compare.
 
+**P1.10, third try, 2026-12-11 13:46** (2026.12.11.8, Unicode execute string), desktop session 8, **Preview on**
+(re-ticked since 13:44), sample on the crystal: `[CollectSample "ftirt P1.10" Auto Polling]` **accepted** (`ok`, 0.15 s), no
+dialog; `MenuStatus CollectSample` **Disabled at 0.2 s**, and OMNIC collecting (Nicola). `Result Current` still read
+`Error`, likely the refused tries' result not yet replaced. **Route A holds for a collection: started from outside
+by one DDE command, no macro, no prompt.** The ANSI string was the cause of both refusals.
+**But `Auto` does not skip Preview** (Nicola's screenshot, 13:47): OMNIC's window "[Collect Sample]" in *Collect
+Preview*, scanning continuously (1/1, 1.000 cm-1, Bkg Age 16 min) and waiting for **Start Collection**, with Stop
+beside it; `MenuStatus CollectSample` reads Disabled during the preview, so it does not tell previewing from
+collecting. The preview was nearly flat (about 0 absorbance; diamond's band and noise below 500 cm-1): little or no
+sample in contact. **Decided by this: ftirt collects only with Preview off**: set off by DDE if OMNIC exposes it as a
+Collect parameter (its name to find in the DDE manual), otherwise from ftirt's own copy of the experiment with
+Preview off, loaded for the request and the user's experiment put back at its end; the bridge refuses to start a
+collection while OMNIC shows "Collect Preview". Nicola pressed Start Collection (13:47); the
+script then ended by about 13:48 with no further line, before its 300 s and without "the collection ended": every
+path of its loop prints, and its exit code was **-1073740940 = 0xC0000374, heap corruption**: PowerShell
+was killed in a DDE call during the collection or at its end (before Start Collection it had polled for over a
+minute without harm). Suspects: a request answered while OMNIC is busy (a late or unexpected reply mishandled by the
+P/Invoke code), or a message OMNIC sends at the end of a `Polling` collection to a conversation already closed. The
+poll log tells which call; the bridge must in any case survive a DDE failure (its DDE work in a process of its own,
+restarted, never the runner's). Next: the same command with Preview off, each poll logged to a file.
+
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 
 Both routes keep GUIDE.md's shape: a **bridge in OMNIC's desktop session**, started at logon (as dsxt's), which the

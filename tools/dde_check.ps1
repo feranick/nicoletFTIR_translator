@@ -155,21 +155,33 @@ if ($Collect -or $Export -or $Exec) {
     "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000, [bool]$AnsiExec) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
     "  Result Current: " + (Get-Omnic "Result Current")
     if ($Collect -or $cmd -match 'Collect(Sample|Background)') {
-        $last = ""; $busy = $false; $stopped = $false
+        # every poll goes to a log file as it happens (a crash still leaves the last call there), and a line is
+        # printed at each change and every 5 s
+        $logDir = Join-Path $HOME "ftir_probe"
+        New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+        $logFile = Join-Path $logDir ("{0}_collect.log" -f $t0.ToString("yyyyMMdd_HHmmss"))
+        "  polls logged to $logFile"
+        $last = ""; $busy = $false; $stopped = $false; $lastShown = -10
         while (((Get-Date) - $t0).TotalSeconds -lt $Watch) {
             $el = ((Get-Date) - $t0).TotalSeconds
+            Add-Content -Path $logFile -Value ("{0:N1} s  request MenuStatus" -f $el)
             $st = Get-Omnic "MenuStatus CollectSample"
-            $now = "MenuStatus $st   Result Current " + (Get-Omnic "Result Current")
-            if ($now -ne $last) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now }
+            Add-Content -Path $logFile -Value ("{0:N1} s  MenuStatus {1}; request Result Current" -f $el, $st)
+            $rc = Get-Omnic "Result Current"
+            Add-Content -Path $logFile -Value ("{0:N1} s  Result Current {1}" -f $el, $rc)
+            $now = "MenuStatus $st   Result Current $rc"
+            if ($now -ne $last -or $el - $lastShown -ge 5) { "{0,7:N1} s  {1}" -f $el, $now; $last = $now; $lastShown = $el }
             if ($st -eq "= 'Disabled'") { $busy = $true }
             elseif ($busy -and $st -eq "= 'Enabled'") { "{0,7:N1} s  the collection ended" -f $el; break }
             if ($StopAfter -gt 0 -and -not $stopped -and $el -ge $StopAfter) {
                 $ts = Get-Date
+                Add-Content -Path $logFile -Value ("{0:N1} s  execute [StopCollect]" -f $el)
                 "{0,7:N1} s  StopCollect: {1} ({2:N2} s)" -f $el, [OmnicDde]::Execute("OMNIC", "Spectra", "[StopCollect]", 10000, [bool]$AnsiExec), ((Get-Date) - $ts).TotalSeconds
                 $stopped = $true
             }
             Start-Sleep -Milliseconds 500
         }
+        "{0,7:N1} s  watch over" -f ((Get-Date) - $t0).TotalSeconds
         if (-not $busy) { "  MenuStatus never read Disabled: the collection may not have started (a dialog in OMNIC?)" }
     }
 } elseif ($Item) {

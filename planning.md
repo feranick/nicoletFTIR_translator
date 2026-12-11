@@ -521,3 +521,11 @@ the crystal, the pressure arm down?"), with `absorbance_span`; it stays `reliabl
 Calibrated on the P1.11 `.spa` (the sample barely in contact): span 0.035, not flagged; an empty crystal's noise:
 about 0.005, flagged. `answer_in` now says "the command line, as this account: at the PC or over SSH". The
 background check waits for a probe: OMNIC exporting the background itself (`[DisplayBackground]`, then `[Export]`).
+
+**The background exported, 2026-12-11 16:29:58-16:30:03** (`dde_check.ps1 -Exec`, OMNIC pid 12568, the one ftirt
+started at 15:58): `[DisplayBackground]` (`ok`, `Result Error` OK) put the current background in OMNIC's window,
+selected; `[Export C:\...\bkg_export.spa]` (`ok`) wrote it: title "Background, Fri Dec 11 16:24:44 2026", 29,869
+points, 4000.001-400.0363 cm-1, 32 scans, single beam 0.107-16.195 (as OMNIC's axis), history "Laser frequency
+normalized ...". **So ftirt can export each background it collects and compare it.** OMNIC's window (Nicola's
+screenshot) held the 16:18:59 background (the sample on the crystal) beside the clean 16:24:44 one: alike except
+around 1000-1300 cm-1, where PET absorbs. To calibrate the check: that one and a clean one exported (asked).

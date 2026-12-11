@@ -83,6 +83,7 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
 | P1.10 **passed** | `dde_check.ps1 -Collect "ftirt P1.10"`, a fresh background collected by hand first, the sample in place, a person at the PC: `[CollectSample "<title>" Auto Polling]`, then `MenuStatus CollectSample` and `Result Current` watched | the collection starts with no dialog (Auto; Preview off or skipped), MenuStatus reads Disabled while it runs and Enabled at its end, a new spectrum titled "ftirt P1.10" in OMNIC; the time it took |
 | P1.11 **passed** | `dde_check.ps1 -Export <folder>\p1_11.csv`, then `.spa` | the files are written and hold the spectrum; what the `.spa`'s header holds (Q6) |
+| P1.13 **passed** | `-Item "Collect SurveyScan" -Value FALSE -Keep`, then `-Collect "ftirt P1.13"`, then `SurveyScan` back to TRUE | the collection starts with no Start Collection step, ends, and Preview is back on: the whole sequence of a ftirt study by DDE |
 | P1.12 **passed (timing)** | `dde_check.ps1 -Collect "ftirt P1.12" -StopAfter 5` | `StopCollect` ends the collection within seconds; MenuStatus back to Enabled; what OMNIC keeps of the stopped spectrum; no dialog left open |
 | P1.9 | STOP (route B only; to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
 
@@ -278,9 +279,63 @@ exists. The DDE manual (Caltech copy) then gave both answers:
   [<Filename>] [Series] [Search] [Collect] [Bench]` (no group: all; a new file gets all groups). Our commands
   followed it, yet OMNIC 9.13 wrote empty files: **`SaveParameters` does not work here as documented**. **ftirt
   does not rely on it**: `restore` writes back each setting it changed, read before the request (P1.4's way).
-  `LoadParameters` of a real experiment file is untested (not needed now). Next: the same command with Preview off, each poll logged to a file.
+  `LoadParameters` of a real experiment file is untested (not needed now).
 
-### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
+**`Collect SurveyScan` by DDE, 2026-12-11 14:44-14:47**: read `FALSE` (Preview off since the earlier tests);
+poked `TRUE` (`ok`, read back `TRUE`), `FALSE` (`ok`, `FALSE`), `TRUE` (`ok`, `TRUE`): set and read back exactly,
+OMNIC writing the value in capitals; left `TRUE`, as the facility had it. Still to see: a collection with
+`SurveyScan` set `FALSE` by DDE goes without the preview (P1.13), and Expt Set shows what DDE set.
+
+**P1.13, first try, 2026-12-11 14:47:56-14:53:23** (OMNIC pid 17732): `SurveyScan` poked `FALSE` (`ok`, read back
+`FALSE`); `[CollectSample "ftirt P1.13" Auto Polling]` **refused at once** (`NOTPROCESSED`, 0.00 s; `Result Error`
+`OK`); MenuStatus Enabled for the whole 300 s watch; `SurveyScan` put back `TRUE` (`ok`). Changed since P1.10 passed
+(14:10, pid 15996): **OMNIC restarted** (maybe no background in memory, which `Auto` cannot prompt for), and the
+**empty `.exp` files loaded** three times (14:29-14:32), which may have left collection settings odd. Next: reload
+"iD7 ATR - Diamond", collect a background by hand, read the settings, then the same sequence. If it collects, the
+bridge checks for a current background (and never loads an empty experiment) before a collection; if not, setting
+`SurveyScan` by DDE is the cause.
+
+**14:56** (OMNIC restarted again: pid 4720, window "[Collect Background]", a background collection running):
+FinalFormat `%Transmittance` (`default.exp`'s, not the iD7 experiment's Absorbance: OMNIC came back with its default
+experiment); MenuStatus CollectSample `Disabled`, so `-Collect` sent nothing (the idle check held). **`SurveyScan`
+was poked `FALSE` and `TRUE` (`ok`, read back) while the background was being collected**, though the DDE manual
+says collect parameters cannot be set during a collection: **OMNIC does not refuse it, so the bridge never sets
+anything while MenuStatus reads busy.**
+
+**P1.13 passed, 2026-12-11 14:59:42-15:03:22** (pid 4720, experiment "Default - Transmission" (`default.exp`), a
+background collected by hand at 14:55:04 in this OMNIC): `SurveyScan` poked `FALSE` (read back `FALSE`);
+`[CollectSample "ftirt P1.13" Auto Polling]` accepted (`ok`, 0.15 s, `Result Error` `OK`), **no preview, no dialog**;
+MenuStatus Disabled from 0.2 s, **Enabled at 97.4 s**; a spectrum "ftirt P1.13" in OMNIC (flat about 100 %T: the
+crystal empty); `SurveyScan` put back `TRUE`. **The whole sequence of a ftirt study works by DDE alone.** The 14:48
+refusal came in an OMNIC just restarted, with no background collected and after the empty `.exp` loads; a background
+collected in the fresh OMNIC cleared it. Which of the two caused it is not known: the bridge guards against both (no
+empty experiment loaded; a current background checked before a collection). After a restart OMNIC opens
+`default.exp` (Transmission, %Transmittance), not the facility's iD7 experiment: the bridge reads which experiment is
+loaded and sets every parameter a study depends on. Next: the same command with Preview off, each poll logged to a file.
+
+### 1.4 Direction: route A, decided 2026-12-11 (P1.3-P1.13 passed)
+
+**What step 6 established, for step 7** (all on the iS5's PC, OMNIC 9.13.1256, by `tools/dde_check.ps1`):
+
+| Need | How, by OMNIC's own DDE (service `OMNIC`, topic `Spectra`) | Probe |
+|---|---|---|
+| Where | a bridge in OMNIC's desktop session (session 8, an RDP session), started at logon; not over SSH; UAC off, so no elevation question | P1.2, Q4 |
+| Connection | **one conversation kept open** (a conversation per request crashed the client after 40-50 s); string handles made once | P1.10 crash, -Poll |
+| Read a setting | request `Collect <Parameter>` (NumScans, Resolution in cm-1, FinalFormat, BackgroundHandling, SurveyScan...) | P1.3 |
+| Set a setting | poke the item, then read it back (exact; values as OMNIC writes them, e.g. `TRUE`); never while busy (OMNIC does not refuse) | P1.4, P1.13 |
+| Preview off | `Collect SurveyScan` = `FALSE` for a collection, put back after | P1.13 |
+| Collect | execute `[CollectSample "<title>" Auto Polling]`, the string as **Unicode** (ANSI arrived garbled); then `Result Error` (`OK`) | P1.10 |
+| Busy / done | `MenuStatus CollectSample` Disabled while collecting, Enabled at the end (`Result Current` is no status) | P1.10, P1.13 |
+| Stop | execute `[StopCollect]`: idle again within a second | P1.12 |
+| Read back | `[Export "<file>.spa"]` (and `.csv`), then the `.spa`'s header and history: title, points, range, scans, background scans, resolution, format, background time | P1.11 |
+| Timing | OMNIC's estimate plus about 5 s (1:32 + 5 s at 32 scans, 1 cm-1) | P1.10 |
+| Not usable | `SaveParameters` (writes empty files on 9.13): `restore` writes back each setting changed, read before the request | 1.3.1 |
+
+Open for step 7: whether a current background exists, and which experiment is loaded, by DDE (parameter names to
+find); the bridge's language (Python with ctypes on Windows' DDEML, as `dde_check.ps1`'s C#, inside the installer's
+Python); what a stopped collection leaves in OMNIC.
+
+Was proposed:
 
 Both routes keep GUIDE.md's shape: a **bridge in OMNIC's desktop session**, started at logon (as dsxt's), which the
 runner and the session window talk to; nothing else reaches OMNIC; `Instrument` keeps its few verbs.

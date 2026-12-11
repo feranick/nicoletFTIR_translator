@@ -372,7 +372,8 @@ class SimPort:
         else:
             y = a if s["format"] == "Absorbance" else 100 * 10 ** (-a)
         if path.suffix.lower() == ".csv":
-            np.savetxt(path, np.column_stack([x[::-1], y[::-1]]), fmt="%e", delimiter=",", newline="\r\n")
+            with open(path, "wb") as fh:         # binary: CRLF as OMNIC writes it (in text mode Windows doubled it)
+                np.savetxt(fh, np.column_stack([x[::-1], y[::-1]]), fmt="%e", delimiter=",", newline="\r\n")
             return
         hist = (f"Collect Sample\n\t Background collected on {bkg.get('time')} (simulated);\n\t Final format:\t"
                 f"{s['format']}\n\t Resolution:\t {s['resolution']:.3f} from 400.0000 to 4000.0000\n")

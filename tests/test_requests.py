@@ -187,7 +187,7 @@ def test_the_instrument_says_why_it_cannot_be_reached_here(monkeypatch):
     assert st["reachable"] is False and "ftirt bridge start" in st["why"]
     monkeypatch.setenv("FTIRT_BRIDGE", "off")
     st = instrument.connect().status()                  # by DDE from here: not Windows (or OMNIC not running)
-    assert st["reachable"] is False and "DDE" in st["why"]
+    assert st["reachable"] is False and ("DDE" in st["why"] or "OMNIC is not running" in st["why"])   # Windows: no OMNIC
 
 
 def test_a_request_starts_omnic_when_it_is_closed(chat_answers):

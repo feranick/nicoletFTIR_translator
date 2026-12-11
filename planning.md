@@ -263,7 +263,22 @@ select" in Macros\Basic's Open Experiment task) are to name in the command: next
 = `OK` (the clean answer to look for), but the files are again 560 bytes, both**: the groups are named otherwise, or
 this command is not the one behind OMNIC's *Save Experiment As*. Next: ask OMNIC which experiment commands it knows
 (MenuStatus has an entry per command, harmless to read) and try names for Preview's parameter; and the real `.exp`'s
-size in `c:\my documents\omnic\param`. Next: the same command with Preview off, each poll logged to a file.
+size in `c:\my documents\omnic\param`.
+
+**14:41-14:42** (read only): the real experiment files are **10-35 KB** (`iD7_ATR_Diamond KBr iS5.exp` 11,508 bytes,
+`default.exp` 34,552): the 560-byte files are empty. MenuStatus answers for `ExperimentSetup`, `LoadParameters`,
+`SaveParameters`; not for `OpenExperiment`, `SaveExperiment`, `SaveExperimentAs`, `OpenParameters`. None of
+`Collect Preview`, `PreviewMode`, `PreviewData`, `PreviewCollection`, `UsePreview`, `ShowPreview`, `DataPreview`
+exists. The DDE manual (Caltech copy) then gave both answers:
+
+- **Preview is `Collect SurveyScan`** ("the state of the Preview Data Collection option", True or False; not the
+  850 group's SurveyScan, a step-scan setting). **So ftirt turns Preview off by DDE** like any setting (P1.4), and
+  puts it back at the end: no experiment file needed.
+- `LoadParameters [<Filename>] [Series] [Search] [Collect] [Bench] [KeepBkg]` (no group: all) and `SaveParameters
+  [<Filename>] [Series] [Search] [Collect] [Bench]` (no group: all; a new file gets all groups). Our commands
+  followed it, yet OMNIC 9.13 wrote empty files: **`SaveParameters` does not work here as documented**. **ftirt
+  does not rely on it**: `restore` writes back each setting it changed, read before the request (P1.4's way).
+  `LoadParameters` of a real experiment file is untested (not needed now). Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

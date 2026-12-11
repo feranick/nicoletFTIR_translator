@@ -20,13 +20,15 @@
 #       ~/ftir_probe/<time>_poll.log as it is made. Without -OneConv a conversation per request (as -Collect's watch
 #       up to 2026.12.11.9: PowerShell died of heap corruption after 40-50 s, twice); with -OneConv one conversation
 #       for the whole run.
+#   -Keep (with -Item -Value): set and read back, but do not put the first value back (e.g. Collect SurveyScan,
+#       which is Preview data collection, left False for a collection; set it back with another -Item -Value).
 #   -AnsiExec: send a command in OMNIC's code page instead of Unicode (the 2026.12.11.6 way, refused at P1.10).
 #   -Yes: no typed `set` / `go` (the command line is the go-ahead); dde_desktop.ps1 uses it from SSH.
 [CmdletBinding()]
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
                            "Collect NumDataPts", "MenuStatus CollectSample", "Result Error"),
       [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
-      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec, [double]$Poll = 0, [switch]$OneConv)
+      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec, [double]$Poll = 0, [switch]$OneConv, [switch]$Keep)
 
 if (-not ("OmnicDde" -as [type])) {
 Add-Type -TypeDefinition @'
@@ -257,12 +259,13 @@ if ($Poll -gt 0) {
     ""; "  $Item before: $before"
     if (-not $before.StartsWith("= '")) { [OmnicDde]::Done(); return }
     $first = $before.Substring(3, $before.Length - 4)
-    if (-not $Yes -and (Read-Host "It will be set to '$Value', read back and put back to '$first'. Type set to go on") -ne "set") {
+    if (-not $Yes -and (Read-Host "It will be set to '$Value' and read back$(if ($Keep) { ' (kept)' } else { ", then put back to '$first'" }). Type set to go on") -ne "set") {
         "not set"; [OmnicDde]::Done(); return
     }
     "  set '$Value': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $Value)
     $after = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
     "  read back: $after"
+    if ($Keep) { "  kept (-Keep): it was '$first'"; [OmnicDde]::Done(); return }
     "  put back '$first': " + [OmnicDde]::Poke("OMNIC", "Spectra", $Item, $first)
     $final = [OmnicDde]::Request("OMNIC", "Spectra", $Item)
     "  read back: $final"

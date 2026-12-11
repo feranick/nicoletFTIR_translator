@@ -15,12 +15,13 @@
 #       P1.11: [Export "<file>"] of OMNIC's selected spectrum (the format by the extension: .csv, .spa, .jdx...).
 #   -Exec "<command>": any other OMNIC DDE command, after you type `go`; a CollectSample or CollectBackground is
 #       watched as with -Collect. Through -File, double quotes inside it are lost: use titles without spaces.
+#   -AnsiExec: send a command in OMNIC's code page instead of Unicode (the 2026.12.11.6 way, refused at P1.10).
 #   -Yes: no typed `set` / `go` (the command line is the go-ahead); dde_desktop.ps1 uses it from SSH.
 [CmdletBinding()]
 param([string[]]$Items = @("Collect NumScans", "Collect Resolution", "Collect FinalFormat", "Collect BackgroundHandling",
                            "Collect NumDataPts", "MenuStatus CollectSample"),
       [string]$Item, [string]$Value, [string]$Collect, [string]$Export, [string]$Exec,
-      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes)
+      [double]$Watch = 180, [double]$StopAfter = 0, [switch]$Yes, [switch]$AnsiExec)
 
 if (-not ("OmnicDde" -as [type])) {
 Add-Type -TypeDefinition @'
@@ -114,12 +115,14 @@ public static class OmnicDde {
         DdeDisconnect(conv);
         return v;
     }
-    public static string Execute(string svc, string topic, string command, uint timeoutMs) {
+    // An execute string goes in the client's own character set: Unicode here (DdeInitializeW); Windows converts it
+    // for an ANSI server such as OMNIC. ansi: the bytes as OMNIC's code page (refused by OMNIC 9.13: P1.10, 13:35).
+    public static string Execute(string svc, string topic, string command, uint timeoutMs, bool ansi) {
         IntPtr conv = DdeConnect(id, Hsz(svc), Hsz(topic), IntPtr.Zero);
         if (conv == IntPtr.Zero) return "no conversation (" + Err() + ")";
-        byte[] data = Encoding.Default.GetBytes(command + "\0");
+        byte[] data = ansi ? Encoding.Default.GetBytes(command + "\0") : Encoding.Unicode.GetBytes(command + "\0");
         uint res;
-        IntPtr h = DdeClientTransaction(data, (uint)data.Length, conv, IntPtr.Zero, 1, 0x4050, timeoutMs, out res);   // XTYP_EXECUTE
+        IntPtr h = DdeClientTransaction(data, (uint)data.Length, conv, IntPtr.Zero, 0, 0x4050, timeoutMs, out res);   // XTYP_EXECUTE
         string v = h == IntPtr.Zero ? "refused (" + Err() + ")" : "ok";
         DdeDisconnect(conv);
         return v;
@@ -149,7 +152,7 @@ if ($Collect -or $Export -or $Exec) {
     if ($idle -ne "= 'Enabled'") { "OMNIC is not idle (or does not answer): nothing sent"; [OmnicDde]::Done(); return }
     if (-not $Yes -and (Read-Host "Send $cmd to OMNIC? Type go") -ne "go") { "not sent"; [OmnicDde]::Done(); return }
     $t0 = Get-Date
-    "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
+    "  execute: " + [OmnicDde]::Execute("OMNIC", "Spectra", $cmd, 10000, [bool]$AnsiExec) + "  ({0:N2} s)" -f ((Get-Date) - $t0).TotalSeconds
     "  Result Current: " + (Get-Omnic "Result Current")
     if ($Collect -or $cmd -match 'Collect(Sample|Background)') {
         $last = ""; $busy = $false; $stopped = $false
@@ -162,7 +165,7 @@ if ($Collect -or $Export -or $Exec) {
             elseif ($busy -and $st -eq "= 'Enabled'") { "{0,7:N1} s  the collection ended" -f $el; break }
             if ($StopAfter -gt 0 -and -not $stopped -and $el -ge $StopAfter) {
                 $ts = Get-Date
-                "{0,7:N1} s  StopCollect: {1} ({2:N2} s)" -f $el, [OmnicDde]::Execute("OMNIC", "Spectra", "[StopCollect]", 10000), ((Get-Date) - $ts).TotalSeconds
+                "{0,7:N1} s  StopCollect: {1} ({2:N2} s)" -f $el, [OmnicDde]::Execute("OMNIC", "Spectra", "[StopCollect]", 10000, [bool]$AnsiExec), ((Get-Date) - $ts).TotalSeconds
                 $stopped = $true
             }
             Start-Sleep -Milliseconds 500

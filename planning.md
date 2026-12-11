@@ -157,6 +157,13 @@ estimate: **1 min 32 s per collection** at these settings (the first timing for 
 the dialog. The background (13:28) was valid at P1.10's try (13:35), so Preview is the first suspect for the
 refusal; next, the same command with Preview off (unticked, OK, not saved).
 
+**P1.10, second try, 13:44**, Preview off for the session: refused the same way (`NOTPROCESSED`, 0.01 s, `Result
+Current` Error): not Preview. The likely cause is the script's: requests and pokes carry CF_TEXT data, passed as is,
+and worked; an **execute string goes in the client's own character set**, and the script opens DDE as a Unicode
+client (`DdeInitializeW`) but sent ANSI bytes, so after Windows' conversion OMNIC got garbled text and refused it at
+once. From 2026.12.11.8 `Execute` sends Unicode (format 0, as DDEML examples do); `-AnsiExec` keeps the old way to
+compare.
+
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 
 Both routes keep GUIDE.md's shape: a **bridge in OMNIC's desktop session**, started at logon (as dsxt's), which the

@@ -119,7 +119,7 @@ class SimPort:
     def _state(self) -> dict:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
               "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
-              "starting_until": None}
+              "starting_until": None, "dialog": None}
         st.update(store.read_json(self.path) or {})
         c = st.get("collecting")
         if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
@@ -144,11 +144,22 @@ class SimPort:
         st.update(running=False, collecting=None, background=None, selected=None)
         self._save(st)
 
-    def launch(self, start_s: float = 0.3) -> None:
-        """OMNIC started: it answers DDE after start_s, with its default settings."""
+    def launch(self, start_s: float = 0.3, dialog: str | None = None) -> None:
+        """OMNIC started: it answers DDE after start_s, with its default settings; `dialog`: a dialog it shows at
+        start (the real one's Smart Accessory Change), which keeps it busy until answered."""
         st = self._state()
         st.update(running=True, starting_until=time.time() + start_s, scans="32", resolution="1.000000",
-                  format="%Transmittance", preview="TRUE")
+                  format="%Transmittance", preview="TRUE", dialog=dialog or st.get("next_start_dialog"))
+        self._save(st)
+
+    def dialogs(self) -> list[str]:
+        d = self._state().get("dialog")
+        return [d] if d else []
+
+    def answer_dialog(self) -> None:
+        """A person answers OMNIC's dialog (tests)."""
+        st = self._state()
+        st["dialog"] = None
         self._save(st)
 
     def _answering(self, st: dict, what: str) -> None:
@@ -159,7 +170,7 @@ class SimPort:
         st = self._state()
         self._answering(st, f"request {item!r}")
         if item == BUSY_ITEM:
-            return "Disabled" if st["collecting"] else "Enabled"
+            return "Disabled" if st["collecting"] or st.get("dialog") else "Enabled"
         if item == "Result Error":
             return st["result_error"]
         for k, it in ITEMS.items():

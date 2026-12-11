@@ -66,7 +66,7 @@ def run(folder) -> dict:
             raise Refused("the profile was not reviewed by a person: ftirt profile show, then set reviewed")
         inst = instrument.connect()
         R.set_state(f, stage="OMNIC running?")
-        up = inst.ensure_running(prof)
+        up = inst.ensure_running(prof, progress=lambda msg: R.set_state(f, stage=msg))
         if up.get("error"):
             raise Refused(f"the FTIR cannot be reached: {up['error']}")
         if up.get("started"):
@@ -75,7 +75,10 @@ def run(folder) -> dict:
         if not st.get("reachable"):
             raise Refused(f"the FTIR cannot be reached: {st.get('why')}")
         if st.get("busy"):
-            raise Refused("OMNIC is busy (a collection, a preview or a dialog at the PC): wait until it is idle")
+            d = st.get("dialogs")
+            raise Refused(f"OMNIC shows the dialog {', '.join(repr(x) for x in d)}: answer it at the PC, then run "
+                          "the request again" if d else
+                          "OMNIC is busy (a collection or a preview at the PC): wait until it is idle")
         before = st
         state = "finished"
         for i, name in enumerate(order):

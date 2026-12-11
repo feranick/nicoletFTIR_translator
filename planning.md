@@ -425,6 +425,15 @@ it off. A freshly started OMNIC opens `default.exp` and has no background: ftirt
 spectrum needs a background first (the chat's instructions say so). Running in another session: reported, nothing
 started. To check at the PC: the path, OMNIC's start-up time, and any dialog it shows when it starts.
 
+**First start by ftirt, 2026-12-11 15:58:31** (request `20261211_155831_514_55e4`, `ftirt run examples\studies.json`,
+OMNIC closed): OMNIC came up in **about 8 s** and showed **"Smart Accessory Change"** ("Accessory inserted: ID7";
+"Multiple experiments for accessory, select one": iD7 ATR - Diamond, `iD7_ATR_Diamond KBr iS5.exp`; OK, Cancel).
+Open, it keeps OMNIC busy, so ftirt waited ("OMNIC running?") and touched nothing. **Decided with Nicola (16:00):**
+(1) a person answers it, and ftirt says which dialog waits: it reads the titles of OMNIC's other windows, read only
+(2026.12.11.26: the request's stage, `ftirt instrument`'s `dialogs`, the refusal when the wait ends); (2) to try:
+configure OMNIC so it does not ask, with one experiment for the iD7 (several are registered:
+`iD7_ATR_Diamond KBr iS5.exp`, `iD7_ATR_Diamond ZnSe iS5.exp`, `iD7_ATR_Ge.exp`, `iD7_ATR_ZnSe.exp`).
+
 ### 2.2 Built (2026.12.11.20, on the simulator)
 
 `dde.py`, `omnic.py`, `spa.py`, `instrument.py`, `studies.py`, `runner.py`, `profile.py`, `facility.py`: the kinds,

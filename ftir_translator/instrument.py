@@ -39,7 +39,7 @@ class Stopped(Exception):
 class Instrument:
     """The verbs ftirt uses."""
 
-    def ensure_running(self, prof: dict) -> dict:
+    def ensure_running(self, prof: dict, progress=None) -> dict:
         """OMNIC running and answering, started if it was not: {started, seconds} or {error}."""
         return {"started": False}
 
@@ -68,7 +68,16 @@ class FTIR(Instrument):
             busy, settings = o.busy(), o.settings()
         except (DDEError, OSError) as ex:
             return {"reachable": False, "simulated": self.simulated, "why": self.unreachable(ex)}
-        return {"reachable": True, "simulated": self.simulated, "busy": busy, "settings": settings}
+        out = {"reachable": True, "simulated": self.simulated, "busy": busy, "settings": settings}
+        if busy:
+            d = self.dialogs()
+            if d:
+                out["dialogs"] = d          # OMNIC's windows besides its main one: a dialog waits for a person
+        return out
+
+    def dialogs(self) -> list[str]:
+        """The titles of OMNIC's open dialogs (read only: ftirt never answers OMNIC's dialogs)."""
+        return []
 
     def unreachable(self, ex: Exception) -> str:
         return f"OMNIC does not answer: {ex}"
@@ -80,7 +89,7 @@ class FTIR(Instrument):
         """Starts OMNIC; None, or why it cannot."""
         raise NotImplementedError
 
-    def ensure_running(self, prof: dict) -> dict:
+    def ensure_running(self, prof: dict, progress=None) -> dict:
         if self.status().get("reachable"):
             return {"started": False}
         if self.running():
@@ -91,12 +100,22 @@ class FTIR(Instrument):
         if why:
             return {"error": why}
         t0, wait = time.monotonic(), float(prof.get("omnic", {}).get("start_wait_s", 180))
+        said, d = None, []
         while time.monotonic() - t0 < wait:
             st = self.status()
             if st.get("reachable") and not st.get("busy"):
                 return {"started": True, "seconds": round(time.monotonic() - t0, 1)}
+            d = self.dialogs()
+            msg = (f"OMNIC started; its dialog {', '.join(repr(x) for x in d)} waits for a person at the PC" if d
+                   else "starting OMNIC")
+            if progress and msg != said:
+                progress(msg)
+                said = msg
             time.sleep(1.0 if not self.simulated else 0.05)
-        return {"error": f"OMNIC was started but did not answer, idle, within {wait:.0f} s (a dialog at the PC?)"}
+        if d:
+            return {"error": f"OMNIC was started, but its dialog {', '.join(repr(x) for x in d)} was not answered "
+                             f"at the PC within {wait:.0f} s: answer it there, then run the request again"}
+        return {"error": f"OMNIC was started but did not answer, idle, within {wait:.0f} s"}
 
     def _wait_idle(self, o: Omnic, limit_s: float) -> bool:
         end = time.monotonic() + limit_s
@@ -204,6 +223,9 @@ class Simulated(FTIR):
         self.omnic().p.launch()
         return None
 
+    def dialogs(self) -> list[str]:
+        return self.omnic().p.dialogs()
+
 
 class OmnicDDE(FTIR):
     """OMNIC by DDE, one conversation per thread (a DDEML instance belongs to its thread), from OMNIC's desktop
@@ -221,6 +243,12 @@ class OmnicDDE(FTIR):
 
     def running(self) -> bool:
         return bool(_sessions()[1])
+
+    def dialogs(self) -> list[str]:
+        try:
+            return _omnic_dialogs()
+        except Exception:  # noqa: BLE001 - a convenience for the message
+            return []
 
     def launch(self, prof: dict) -> str | None:
         exe = _omnic_exe(prof)
@@ -267,6 +295,36 @@ def _sessions() -> tuple[int | None, list[int]]:
     theirs = sorted({int(p[3]) for line in out.splitlines()
                      if len(p := [x.strip('"') for x in line.split('","')]) >= 5 and p[3].isdigit()})
     return sid.value, theirs
+
+
+def _omnic_dialogs() -> list[str]:
+    """The titles of omnic32.exe's visible top-level windows other than its main one ("OMNIC - [...]"), in this
+    session: its dialogs (Smart Accessory Change at start, 2026-12-11)."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    import subprocess
+    from ctypes import wintypes as w
+    out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
+                         text=True, timeout=20).stdout
+    pids = {int(p[1]) for line in out.splitlines()
+            if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()}
+    u = ctypes.windll.user32
+    titles: list[str] = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def each(hwnd, _):
+        pid = w.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and u.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(hwnd, buf, 256)
+            t = buf.value.strip()
+            if t and not t.startswith("OMNIC - ") and t != "OMNIC":
+                titles.append(t)
+        return True
+    u.EnumWindows(each, 0)
+    return sorted(set(titles))
 
 
 def _exe_record() -> Path:

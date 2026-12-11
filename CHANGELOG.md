@@ -27,3 +27,4 @@
 | 2026.12.11.23 | `AutoTune` by DDE at the PC (15:45): its stages in Result Current, "Auto alignment complete" at 228 s, MenuStatus as for a collection: alignment can be an admin kind (`planning.md` 2.0). A request that finds OMNIC closed starts it (Nicola's choice; `planning.md` 2.1b): profile `omnic.exe`, else the path ftirt saw it run from, else App Paths; a status read never starts it; `omnic.start` turns it off. 19 tests. |
 | 2026.12.11.24 | OMNIC's own folder on the iS5's PC, `C:\Program Files (x86)\omnic\omnic32.exe`, is the last place ftirt looks for it. |
 | 2026.12.11.25 | The profile's resolutions are OMNIC's list on this iS5: 0.8, 1, 2, 4, 8, 16, 32 cm-1. |
+| 2026.12.11.26 | The first start of OMNIC by ftirt (15:58): up in about 8 s, then its Smart Accessory Change dialog. ftirt reads OMNIC's dialogs' titles (read only, never answers them): the request's stage while it waits, `ftirt instrument`'s `dialogs`, a refusal naming the dialog. 21 tests. |

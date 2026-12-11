@@ -205,3 +205,32 @@ def test_omnic_is_not_started_when_the_profile_says_so():
     r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
     st = until(ended(r["request"]))
     assert st["state"] == "refused" and "omnic.start" in st["error"] and not sim().p.running()
+
+
+def test_omnic_s_dialog_at_start_is_reported_and_waited_for(chat_answers):
+    from lab_translator import requests as R
+    o = sim()
+    o.p.close()
+    st = o.p._state()
+    st["next_start_dialog"] = "Smart Accessory Change"
+    o.p._save(st)
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    f = api.STORE.find(r["request"])
+    until(lambda: "Smart Accessory Change" in (R.state(f).get("stage") or ""))       # said, not answered by ftirt
+    assert until(lambda: api.instrument()["instrument"].get("dialogs")) == ["Smart Accessory Change"]
+    o.p.answer_dialog()                                                                # the person, at the PC
+    answer_each(r["request"], ["yes"])
+    assert until(ended(r["request"]))["state"] == "finished"
+
+
+def test_a_dialog_not_answered_in_time_refuses_saying_which(monkeypatch):
+    from ftir_translator import profile
+    profile.set_value("omnic.start_wait_s", 0.5)
+    o = sim()
+    o.p.close()
+    st = o.p._state()
+    st["next_start_dialog"] = "Smart Accessory Change"
+    o.p._save(st)
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    st = until(ended(r["request"]))
+    assert st["state"] == "refused" and "'Smart Accessory Change' was not answered" in st["error"]

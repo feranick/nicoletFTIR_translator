@@ -123,7 +123,8 @@ def _answer_in(f) -> list:
     op = profile.load()["operator"]
     from .facility import session_window_open
     return [w for w in ("the session window at the PC" if session_window_open() else None,
-                        f"ftirt confirm {R.request(f)['id']} yes|no (at the PC)",
+                        f"ftirt confirm {R.request(f)['id']} yes|no (the command line, as this account: at the PC "
+                        "or over SSH)",
                         "the chat (confirm, with the person's own answer)" if op.get("chat_answers") else None) if w]
 
 

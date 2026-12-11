@@ -32,7 +32,9 @@ class Refused(Exception):
 
 def _collect(what: str):
     def run(inst, name: str, study: dict, prof: dict, folder: Path, stopped) -> dict:
-        return inst.collect(what, S.resolved(name, study, prof), folder, name, stopped)
+        s = S.resolved(name, study, prof)
+        s["flat_absorbance"] = float(prof["collect"].get("flat_absorbance", 0.02))
+        return inst.collect(what, s, folder, name, stopped)
     return run
 
 

@@ -513,3 +513,11 @@ Two checks to add (proposed to Nicola, 16:22 and 16:27): **a background compared
 diamond-ATR single beam has a known shape; a sample on the crystal adds bands: the 16:18 mistake), and **a spectrum
 with no band above a threshold flagged** (nothing in contact), each a warning in the result with its reason;
 `answer_in`'s "(at the PC)" for the command line is wrong over SSH: to say "the command line, as this account".
+
+**The flat-spectrum check, 2026.12.11.32** (Nicola: "Go ahead", 16:27): `checks.py`; a spectrum whose absorbance
+spans less than the profile's `collect.flat_absorbance` (0.02) between 650 and 4000 cm-1, outside diamond's band
+(1900-2300) and the noisy edge below 650, gets a warning in its result ("the spectrum is flat ...: was the sample on
+the crystal, the pressure arm down?"), with `absorbance_span`; it stays `reliable` (an odd sample may be flat).
+Calibrated on the P1.11 `.spa` (the sample barely in contact): span 0.035, not flagged; an empty crystal's noise:
+about 0.005, flagged. `answer_in` now says "the command line, as this account: at the PC or over SSH". The
+background check waits for a probe: OMNIC exporting the background itself (`[DisplayBackground]`, then `[Export]`).

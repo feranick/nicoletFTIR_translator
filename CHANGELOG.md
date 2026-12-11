@@ -33,4 +33,4 @@
 | 2026.12.11.29 | A backslash in `config.py`'s description no longer warns (the SyntaxWarning at `ftirt bridge start`, 16:14). The bridge started on the iS5's PC from `ftirt bridge start` (an Interactive task, Running for WIN\ferralis). |
 | 2026.12.11.30 | Over SSH, `ftirt instrument` reaches OMNIC through the bridge (16:17): what DDE alone could not (P1.2). |
 | 2026.12.11.31 | A full request over SSH through the bridge (16:22-16:27, `20261211_162246_210_f16a`): both go-aheads from SSH, the spectrum reliable by its .spa, settings put back; two checks proposed (background against the last good one, a spectrum with nothing in contact). |
-
+| 2026.12.11.32 | `checks.py`: a flat spectrum (absorbance span under the profile's `collect.flat_absorbance`, 0.02, in 650-4000 cm-1 outside diamond's band) gets a warning, "was the sample on the crystal?", and its `absorbance_span` (calibrated on P1.11's barely-in-contact .spa: 0.035, not flagged). `answer_in` for the command line: "as this account: at the PC or over SSH". 29 tests. |

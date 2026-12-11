@@ -27,7 +27,7 @@ import numpy as np
 
 from lab_translator import bridge as B
 
-from . import config, spa, studies as S
+from . import checks, config, spa, studies as S
 from .dde import DDEError
 from .omnic import FORMATS, Omnic, OmnicError, SimPort
 
@@ -192,7 +192,11 @@ class FTIR(Instrument):
         if h["final_format"] and h["final_format"] != FORMATS[study["format"]]:
             why.append(f"format {h['final_format']} in the file, {FORMATS[study['format']]} asked")
         y = h["y"]
+        warnings = [w for w in [checks.flat_spectrum(h["x"], y, h["final_format"], study.get("flat_absorbance", 0.02))]
+                    if w]
         return {"reliable": not why, **({"unreliable_because": why} if why else {}),
+                **({"warnings": warnings} if warnings else {}),
+                "absorbance_span": round(checks.span(h["x"], y, h["final_format"]), 4),
                 "files": {"spa": spa_path.name, "csv": csv_path.name},
                 "file": {k: h[k] for k in ("title", "points", "x_first", "x_last", "scans", "background_scans",
                                            "resolution", "final_format", "background_time")},

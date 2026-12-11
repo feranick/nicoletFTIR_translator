@@ -26,6 +26,7 @@ DEFAULTS = {
         "format": "absorbance",
         "resolutions": [0.8, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0],     # cm-1: OMNIC's Resolution list (2026-12-11)
         "timing": {"s_per_scan_at_1": 2.875, "overhead_s": 5.0},    # P1.10: 1:32 for 32 scans at 1 cm-1, +5 s
+        "flat_absorbance": 0.02,         # a spectrum whose bands stay under this is flagged: nothing in contact?
     },
     "omnic": {                           # Nicola, 2026-12-11: ftirt starts OMNIC when a request finds it closed
         "start": True,

@@ -391,6 +391,13 @@ Decided with Nicola, 2026-12-11 15:18 (proposal in the chat, his answers):
   BidirectionalScan `0`, RapidScanState `0`, Detector `DTGS KBr`.
 - Next, each with Nicola's yes and a person at the PC: `AutoTune` (NumScans 1, then put back), watched by
   `dde_check.ps1 -Exec "[AutoTune Polling]"`; the Diagnostic tab's readouts to name; then the others.
+- **`AutoTune` by DDE, 2026-12-11 15:45:21-15:49:23** (Nicola at the PC): NumScans set 1 (read back), then
+  `[AutoTune Polling]` accepted (`ok`, 0.08 s, `Result Error` OK); **Result Current reports the stages**:
+  "Initializing bench alignment" (0.1 s), "Maximizing laser signal" (1.1-63.8 s), "Fine interferogram alignment"
+  (66.4-222.9 s), **"Auto alignment complete" at 228.1 s**, with MenuStatus CollectSample Disabled throughout and
+  Enabled at the end; NumScans back to 32. So **alignment is an admin kind**: NumScans 1 and back, AutoTune with
+  Polling, its stages reported as it goes, the end by MenuStatus and "complete" or "stopped" in Result Current
+  (about 4 min).
 
 ### 2.1 For labt: the desktop-session bridge
 
@@ -402,6 +409,17 @@ GUIDE.md section 1 it belongs in labt (dsxt's `bridge.py` / `bridge_client.py` a
 giving only its verbs. **Proposed to labt's chat (2026-12-11)**; until labt has it, ftirt talks DDE directly when
 it runs in OMNIC's session (`ftirt-mcp` or the CLI started on the PC's desktop), which phases 1-3 need, and says
 what is missing when it runs elsewhere (over SSH).
+
+### 2.1b OMNIC started by ftirt (decided 2026-12-11 15:48, Nicola: "Start it would be good")
+
+ftirt needs OMNIC open: its DDE server exists only while omnic32.exe runs, in a logged-on desktop session of the same
+account (disconnecting Remote Desktop keeps it; logging off closes it). **A request that finds OMNIC closed starts
+it** (2026.12.11.23): from the profile's `omnic.exe`, else the path ftirt last saw OMNIC run from (kept in
+`~/ftirt/omnic_exe.json`), else Windows' App Paths; then waits until it answers, idle (`omnic.start_wait_s`, 180 s),
+or refuses the request saying why. A status read (`ftirt instrument`) never starts it. `omnic.start: false` turns
+it off. A freshly started OMNIC opens `default.exp` and has no background: ftirt sets every parameter itself, and a
+spectrum needs a background first (the chat's instructions say so). Running in another session: reported, nothing
+started. To check at the PC: the path, OMNIC's start-up time, and any dialog it shows when it starts.
 
 ### 2.2 Built (2026.12.11.20, on the simulator)
 

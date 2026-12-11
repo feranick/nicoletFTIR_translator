@@ -118,7 +118,8 @@ class SimPort:
 
     def _state(self) -> dict:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
-              "result_error": "OK", "collecting": None, "selected": None, "background": None}
+              "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
+              "starting_until": None}
         st.update(store.read_json(self.path) or {})
         c = st.get("collecting")
         if c and not c.get("preview") and time.time() >= c["until"]:       # the collection ended: its spectrum
@@ -134,8 +135,29 @@ class SimPort:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         store.write_json(self.path, st)
 
+    def running(self) -> bool:
+        return bool(self._state()["running"])
+
+    def close(self) -> None:
+        """OMNIC closed (tests): nothing answers DDE until it is started; a new OMNIC has no background."""
+        st = self._state()
+        st.update(running=False, collecting=None, background=None, selected=None)
+        self._save(st)
+
+    def launch(self, start_s: float = 0.3) -> None:
+        """OMNIC started: it answers DDE after start_s, with its default settings."""
+        st = self._state()
+        st.update(running=True, starting_until=time.time() + start_s, scans="32", resolution="1.000000",
+                  format="%Transmittance", preview="TRUE")
+        self._save(st)
+
+    def _answering(self, st: dict, what: str) -> None:
+        if not st["running"] or (st.get("starting_until") or 0) > time.time():
+            raise DDEError(what, "NO_CONV_ESTABLISHED")
+
     def request(self, item: str) -> str:
         st = self._state()
+        self._answering(st, f"request {item!r}")
         if item == BUSY_ITEM:
             return "Disabled" if st["collecting"] else "Enabled"
         if item == "Result Error":
@@ -147,6 +169,7 @@ class SimPort:
 
     def poke(self, item: str, value: str) -> None:
         st = self._state()
+        self._answering(st, f"poke {item!r}")
         for k, it in ITEMS.items():
             if item == it:
                 st[k] = f"{float(value):.6f}" if k == "resolution" else (value.upper() if k == "preview" else value)
@@ -156,6 +179,7 @@ class SimPort:
 
     def execute(self, command: str) -> None:
         st = self._state()
+        self._answering(st, f"execute {command!r}")
         m = re.fullmatch(r'\[(CollectSample|CollectBackground)(?: "([^"]*)")?((?: \w+)*)\]', command)
         if m:
             if st["collecting"]:

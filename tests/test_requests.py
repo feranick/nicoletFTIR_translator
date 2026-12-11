@@ -182,3 +182,26 @@ def test_omnic_by_dde_says_why_it_cannot_be_reached_here(monkeypatch):
     monkeypatch.setenv("FTIRT_MODE", "instrument")
     st = instrument.connect().status()                  # not Windows here (or OMNIC not running): no crash
     assert st["reachable"] is False and "DDE" in st["why"]
+
+
+def test_a_request_starts_omnic_when_it_is_closed(chat_answers):
+    sim().p.close()
+    st = api.instrument()["instrument"]
+    assert st["reachable"] is False and "does not answer" in st["why"]
+    assert not sim().p.running()                                        # a status read starts nothing
+    r = api.run_studies({"bkg": {"kind": "background"}, "s": {"kind": "spectrum"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes", "yes"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "finished" and st["results"]["s"]["reliable"], st
+    assert api.STORE.find(r["request"]) and sim().p.running()
+    from lab_translator import requests as R
+    assert R.state(api.STORE.find(r["request"]))["omnic_started"]["seconds"] >= 0
+
+
+def test_omnic_is_not_started_when_the_profile_says_so():
+    from ftir_translator import profile
+    profile.set_value("omnic.start", False)
+    sim().p.close()
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    st = until(ended(r["request"]))
+    assert st["state"] == "refused" and "omnic.start" in st["error"] and not sim().p.running()

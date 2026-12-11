@@ -27,6 +27,11 @@ DEFAULTS = {
         "resolutions": [1.0, 2.0, 4.0, 8.0, 16.0],      # cm-1, as OMNIC's Resolution list offers them: to review
         "timing": {"s_per_scan_at_1": 2.875, "overhead_s": 5.0},    # P1.10: 1:32 for 32 scans at 1 cm-1, +5 s
     },
+    "omnic": {                           # Nicola, 2026-12-11: ftirt starts OMNIC when a request finds it closed
+        "start": True,
+        "exe": "",                       # omnic32.exe; empty: the path ftirt saw OMNIC run from, or Windows' App Paths
+        "start_wait_s": 180.0,           # OMNIC answering DDE and idle within this, or the request is refused
+    },
     "operator": {
         "chat_answers": False,           # the go-ahead may be answered in the chat (confirm): a person turns it on
         "answer_wait_min": 10.0,         # no answer to a go-ahead in this time: that collection is not made

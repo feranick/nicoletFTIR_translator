@@ -65,6 +65,12 @@ def run(folder) -> dict:
         if not config.simulated() and not prof.get("reviewed"):
             raise Refused("the profile was not reviewed by a person: ftirt profile show, then set reviewed")
         inst = instrument.connect()
+        R.set_state(f, stage="OMNIC running?")
+        up = inst.ensure_running(prof)
+        if up.get("error"):
+            raise Refused(f"the FTIR cannot be reached: {up['error']}")
+        if up.get("started"):
+            R.set_state(f, omnic_started={"seconds": up.get("seconds")})
         st = inst.status()
         if not st.get("reachable"):
             raise Refused(f"the FTIR cannot be reached: {st.get('why')}")

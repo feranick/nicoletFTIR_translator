@@ -9,6 +9,9 @@ setting a request changed. Nothing else in ftirt talks to OMNIC.
   Simulated      omnic.SimPort: any computer, FTIRT_MODE=sim (FTIRT_SIM_SPEED: how much faster than OMNIC)
   connect()      the simulator, or OMNIC by DDE; DDE reaches OMNIC only from its desktop session (P1.2): over SSH
                  that needs the desktop-session bridge, proposed to labt (planning.md 2.1)
+  ensure_running a request's first step: OMNIC started when it is not running (Nicola, 2026-12-11), from the
+                 profile's omnic.exe, else the path ftirt last saw it run from, else Windows' App Paths; a status
+                 read never starts it
 """
 from __future__ import annotations
 
@@ -35,6 +38,10 @@ class Stopped(Exception):
 
 class Instrument:
     """The verbs ftirt uses."""
+
+    def ensure_running(self, prof: dict) -> dict:
+        """OMNIC running and answering, started if it was not: {started, seconds} or {error}."""
+        return {"started": False}
 
     def status(self) -> dict:
         raise NotImplementedError
@@ -65,6 +72,31 @@ class FTIR(Instrument):
 
     def unreachable(self, ex: Exception) -> str:
         return f"OMNIC does not answer: {ex}"
+
+    def running(self) -> bool:
+        raise NotImplementedError
+
+    def launch(self, prof: dict) -> str | None:
+        """Starts OMNIC; None, or why it cannot."""
+        raise NotImplementedError
+
+    def ensure_running(self, prof: dict) -> dict:
+        if self.status().get("reachable"):
+            return {"started": False}
+        if self.running():
+            return {"error": self.status().get("why")}     # running, not answering here: say why, start nothing
+        if not prof.get("omnic", {}).get("start", True):
+            return {"error": "OMNIC is not running, and the profile says ftirt does not start it (omnic.start)"}
+        why = self.launch(prof)
+        if why:
+            return {"error": why}
+        t0, wait = time.monotonic(), float(prof.get("omnic", {}).get("start_wait_s", 180))
+        while time.monotonic() - t0 < wait:
+            st = self.status()
+            if st.get("reachable") and not st.get("busy"):
+                return {"started": True, "seconds": round(time.monotonic() - t0, 1)}
+            time.sleep(1.0 if not self.simulated else 0.05)
+        return {"error": f"OMNIC was started but did not answer, idle, within {wait:.0f} s (a dialog at the PC?)"}
 
     def _wait_idle(self, o: Omnic, limit_s: float) -> bool:
         end = time.monotonic() + limit_s
@@ -165,6 +197,13 @@ class Simulated(FTIR):
     def omnic(self) -> Omnic:
         return Omnic(SimPort(config.out_dir() / "sim_omnic.json", config.sim_speed()))
 
+    def running(self) -> bool:
+        return self.omnic().p.running()
+
+    def launch(self, prof: dict) -> str | None:
+        self.omnic().p.launch()
+        return None
+
 
 class OmnicDDE(FTIR):
     """OMNIC by DDE, one conversation per thread (a DDEML instance belongs to its thread), from OMNIC's desktop
@@ -179,6 +218,29 @@ class OmnicDDE(FTIR):
             from .dde import Client
             c = self._local.client = Client("OMNIC", "Spectra")
         return Omnic(c)
+
+    def running(self) -> bool:
+        return bool(_sessions()[1])
+
+    def launch(self, prof: dict) -> str | None:
+        exe = _omnic_exe(prof)
+        if not exe:
+            return ("OMNIC is not running and ftirt does not know where omnic32.exe is: set it once "
+                    "(ftirt profile set omnic.exe \"C:\\...\\omnic32.exe\"), or start OMNIC by hand")
+        import subprocess
+        try:
+            subprocess.Popen([str(exe)], cwd=str(Path(exe).parent), close_fds=True,
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0)
+                             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        except OSError as ex:
+            return f"OMNIC could not be started from {exe}: {ex}"
+        return None
+
+    def status(self) -> dict:
+        st = super().status()
+        if st.get("reachable"):
+            _remember_exe()
+        return st
 
     def unreachable(self, ex: Exception) -> str:
         if isinstance(ex, DDEError) and ex.code == "NO_CONV_ESTABLISHED":
@@ -205,6 +267,58 @@ def _sessions() -> tuple[int | None, list[int]]:
     theirs = sorted({int(p[3]) for line in out.splitlines()
                      if len(p := [x.strip('"') for x in line.split('","')]) >= 5 and p[3].isdigit()})
     return sid.value, theirs
+
+
+def _exe_record() -> Path:
+    return config.home() / "omnic_exe.json"
+
+
+def _remember_exe() -> None:
+    """The path OMNIC runs from, kept for starting it later (once per process)."""
+    if getattr(_remember_exe, "done", False) or sys.platform != "win32":
+        return
+    _remember_exe.done = True
+    try:
+        import ctypes
+        import subprocess
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
+                             text=True, timeout=20).stdout
+        pids = [int(p[1]) for line in out.splitlines()
+                if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()]
+        if not pids:
+            return
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, pids[0])             # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return
+        try:
+            buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+            if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
+                from lab_translator import store
+                _exe_record().parent.mkdir(parents=True, exist_ok=True)
+                store.write_json(_exe_record(), {"exe": buf.value, "seen": time.time()})
+        finally:
+            k32.CloseHandle(h)
+    except Exception:  # noqa: BLE001 - remembering is a convenience
+        pass
+
+
+def _omnic_exe(prof: dict) -> Path | None:
+    """omnic32.exe: the profile's, else the one ftirt saw OMNIC run from, else Windows' App Paths."""
+    from lab_translator import store
+    cands = [prof.get("omnic", {}).get("exe"), (store.read_json(_exe_record()) or {}).get("exe")]
+    try:
+        import winreg
+        for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            for sub in (r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\omnic32.exe",
+                        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\omnic32.exe"):
+                try:
+                    cands.append(winreg.QueryValue(root, sub))
+                except OSError:
+                    pass
+    except ImportError:
+        pass
+    return next((Path(c) for c in cands if c and Path(c).is_file()), None)
 
 
 def connect() -> Instrument:

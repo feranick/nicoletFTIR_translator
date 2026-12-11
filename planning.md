@@ -81,7 +81,7 @@ console on the PC's desktop, OMNIC open as for a normal measurement, nothing col
 | P1.6 | `invoke "<message macro's label>" --seconds 20` | the message appears; the probe sees its dialog open and close; `post.sent` true |
 | P1.7 | `invoke "<ATR collect macro's label>" --seconds 300 --watch-dir <.spa folder>`, sample on the crystal, a person at the PC; then `menus` while a collection started in OMNIC runs | a new `.spa`; every prompt that opened is named with its time; whether the Collect menu's state changes from outside (Q8) |
 | P1.8 | `macfile` on two saved macros that differ in one step | Q7: text or binary, and what changes between them |
-| P1.10 | `dde_check.ps1 -Collect "ftirt P1.10"`, a fresh background collected by hand first, the sample in place, a person at the PC: `[CollectSample "<title>" Auto Polling]`, then `MenuStatus CollectSample` and `Result Current` watched | the collection starts with no dialog (Auto; Preview off or skipped), MenuStatus reads Disabled while it runs and Enabled at its end, a new spectrum titled "ftirt P1.10" in OMNIC; the time it took |
+| P1.10 **passed** | `dde_check.ps1 -Collect "ftirt P1.10"`, a fresh background collected by hand first, the sample in place, a person at the PC: `[CollectSample "<title>" Auto Polling]`, then `MenuStatus CollectSample` and `Result Current` watched | the collection starts with no dialog (Auto; Preview off or skipped), MenuStatus reads Disabled while it runs and Enabled at its end, a new spectrum titled "ftirt P1.10" in OMNIC; the time it took |
 | P1.11 | `dde_check.ps1 -Export <folder>\p1_11.csv`, then `.spa` | the files are written and hold the spectrum; what the `.spa`'s header holds (Q6) |
 | P1.12 | `dde_check.ps1 -Collect "ftirt P1.12" -StopAfter 5` | `StopCollect` ends the collection within seconds; MenuStatus back to Enabled; what OMNIC keeps of the stopped spectrum; no dialog left open |
 | P1.9 | STOP (route B only; to write after P1.5): during a collection started by P1.7's route, the stop that P1.5 or P1.3 offers | the collection stops within seconds; OMNIC is left idle, no dialog open |
@@ -201,7 +201,13 @@ passed but for seeing the end** (the script had crashed): to repeat with Preview
 no crash** (past the 40-50 s where the per-request runs died). **Decided: the bridge keeps one DDE conversation
 open** (reopened if OMNIC restarts), its string handles made once. `Result Current` read `Error` all along, 20 min
 after the successful collection: not a status ftirt can use; `MenuStatus CollectSample` is the signal. From
-2026.12.11.11 `-Collect`'s watch uses one conversation. Next: the same command with Preview off, each poll logged to a file.
+2026.12.11.11 `-Collect`'s watch uses one conversation.
+
+**P1.10 passed, 2026-12-11 14:10:59** (`-Collect "ftirt P1.10b"`, Preview off for the session, desktop session 8):
+`[CollectSample "ftirt P1.10b" Auto Polling]` accepted (`ok`, 0.14 s), no dialog; `MenuStatus CollectSample`
+Disabled from 0.2 s, **Enabled at 97.6 s** (OMNIC's estimate 1:32, so about 5 s more: processing); polled over one
+conversation, no crash (log `~/ftir_probe/20261211_141059_collect.log` on the PC). For ftirt: a collection's time is
+OMNIC's estimate plus about 5 s at these settings (32 scans, 1 cm-1). Next: the same command with Preview off, each poll logged to a file.
 
 ### 1.4 Direction (proposed 2026-12-11; P1.3 chose route A, P1.4 to confirm the read-back of a set)
 

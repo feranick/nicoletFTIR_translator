@@ -34,7 +34,12 @@ The bridge runs at the PC throughout (`ftirt bridge start`): DDE does not cross 
 | C4 | The checks: a background with the film on, then a clean one and a spectrum; a spectrum with nothing on the crystal | the film background flagged (`background_change` over 0.02), the clean one the new reference, the PET spectrum reliable; the empty spectrum flagged flat | passed 16:43 `20261211_164302_517_6f95`, 16:51 `20261211_165111_551_233c`; flat 16:22 `20261211_162246_210_f16a` |
 | C5 | STOP during a collection: `ftirt cancel <request>` about 30 s into a spectrum | OMNIC idle within seconds (`[StopCollect]`), the request `stopped`, the set-up put back; what OMNIC keeps of a stopped collection noted | **to run** (D6 runs it from the chat) |
 
-## Phase 4: a chat in single mode, over SSH (2026.12.11.37)
+## Phase 4: a chat in single mode, over SSH (2026.12.11.37, .38)
+
+D1-D4 **passed** 2026-12-11 17:06-17:12 (.38): `winsetup check` "the MCP server loads" (labt .21, numpy 2.5.5);
+the check from the Mac returned the instrument (reachable, idle) with no password asked; the entry in the Mac's Claude app,
+`ftirt` running and its tools answering (Nicola: "ftirt works fine"). .37's quoted Python path was a PowerShell parse error
+(the PC's SSH shell): .38. dsxt's entry, for comparison: the PC's full name and `dsxt-mcp` on the PATH (its installer).
 
 The Claude app on the Mac starts `ftirt-mcp` on the PC over SSH, as for dsxt, ls6t and phnt.
 
@@ -42,7 +47,7 @@ The Claude app on the Mac starts `ftirt-mcp` on the PC over SSH, as for dsxt, ls
 |---|---|---|
 | D1 | At the PC: `ftirt` is installed with the MCP extra: `<py> -m ftir_translator.winsetup check` (if `mcp` is missing: `<py> -m pip install -e ".[mcp]"` in the clone) | "the MCP server loads" |
 | D2 | At the PC: `ftirt connect` (`--user`, `--host`: the names the Mac uses, if not this account's and the PC's own) | the check command and the Claude app's entry, printed and written to `~\ftirt\connect.txt` (as `phnt connect`) |
-| D3 | From the Mac: the check from D2 (`ssh -T -x -o BatchMode=yes <user>@<pc> '"<py>" -m ftir_translator.cli instrument'`) | the instrument's JSON with no password asked (the Mac's key in `C:\ProgramData\ssh\administrators_authorized_keys` for an administrator account) |
+| D3 | From the Mac: the check from D2 (`ssh -T -x -o BatchMode=yes <user>@<pc> '<py> -m ftir_translator.cli instrument'`; the PC's SSH shell is PowerShell: .37's quoted path was a parse error, .38) | the instrument's JSON with no password asked (the Mac's key in `C:\ProgramData\ssh\administrators_authorized_keys` for an administrator account) |
 | D4 | The entry from D2 in the Mac's Claude app (Settings > Developer > Edit Config, beside the others), the app quit and opened again, a new chat; ask "what is the FTIR set to?" | the ftirt tools listed; `instrument` answers as A1 |
 | D5 | Ask for the study format, then a request that breaks a rule (a title with `"`, 512 scans) | the kinds and limits; the request refused with the reasons |
 | D6 | Ask for a background and a PET spectrum; answer each go-ahead at the PC (`ftirt confirm`, or the chat if `operator.chat_answers` is on); for C5, ask the chat to stop the spectrum about 30 s in | the chat reports the questions and the results, the warnings in words; STOP as C5 |

@@ -578,3 +578,12 @@ margin against a film's 0.2-0.5.
 to `connect.txt`) is the same in phnt (`connect.py`), dsxt (`winsetup.write_connect`) and now ftirt: every
 translator needs it, so it belongs in labt's winsetup (`connect_entry(tool, module, on_path, python, target)`); until
 then ftirt's own, modelled on phnt's (`ServerAliveInterval=30`, the check command).
+
+**Phase 4, D1-D4, 2026-12-11 17:06-17:12** (`TESTING.md`): `python -m ftir_translator.winsetup check` on the PC: the
+MCP server loads. `ftirt connect`'s check from the Mac (`ssh -T -x -o BatchMode=yes ferralis@brkrspc-ftir ...`) logged
+in with the Mac's key and returned the instrument, reachable and idle, through the bridge. The PC's OpenSSH runs
+commands in **PowerShell**: .37's quoted Python path followed by `-m` was a parse error; .38 leaves a path without
+spaces bare (and uses `& "..."` in PowerShell when it has spaces). The entry in the Mac's Claude app (beside dsxt's,
+ls6t's and phnt's) starts `ftirt-mcp` as the Python's module until the installer (step 9) puts `ftirt-mcp` on the
+machine's PATH, as dsxt's does. Nicola, 17:12: "ftirt works fine". D5-D7 (rules, a request with STOP, OMNIC closed)
+next, from that chat.

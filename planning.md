@@ -470,7 +470,9 @@ person's edit (GUIDE.md, pitfalls).
 
 ## 3. Phases at the instrument
 
-TEMPLATE: each phase written down before it is run (GUIDE.md, section 7).
+Each phase's tests are in [TESTING.md](TESTING.md) (as dsxt's): what to do, what to look at, what counts as passed,
+and the result. Phases 1-3 passed (below; A4 and C5, STOP during a collection, still to run); phase 4, a chat over
+SSH (`ftirt connect`, as `phnt connect`), and phase 5, the facility, next. The records below are in the order run.
 
 **First read, 2026-12-11 15:35** (before the phases were written): `ftirt instrument` (2026.12.11.20, a `.venv` of
 Python 3.14 on the FTIR PC, in OMNIC's desktop session): `reachable: true`, not simulated, `busy: false`, settings
@@ -571,3 +573,8 @@ collected after it (the check's second case, a clean background after a flagged 
 one. 255 s in all. **Passed: both checks, at the instrument.** Clean drift was 0.0072 over 8 min (0.0034 over 18 min
 at 16:06-16:24): still a third of the 0.02 threshold; worth watching over hours (the source, the room), but a wide
 margin against a film's 0.2-0.5.
+
+**For labt (2026.12.11.37):** `ftirt connect` (the Claude app's SSH entry for another computer and its check, written
+to `connect.txt`) is the same in phnt (`connect.py`), dsxt (`winsetup.write_connect`) and now ftirt: every
+translator needs it, so it belongs in labt's winsetup (`connect_entry(tool, module, on_path, python, target)`); until
+then ftirt's own, modelled on phnt's (`ServerAliveInterval=30`, the check command).

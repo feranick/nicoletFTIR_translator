@@ -109,6 +109,13 @@ def cmd_profile(a):
     return _out(profile.load())
 
 
+def cmd_connect(a):
+    """The Claude app's entry for another computer (ftirt-mcp over SSH) and its check, as `phnt connect`."""
+    from . import winsetup
+    print(winsetup.connect(a.user, a.host, a.on_path), flush=True)
+    return 0
+
+
 def cmd_run_request(a):
     from . import runner
     st = runner.run(Path(a.folder))
@@ -145,6 +152,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("bridge")
     p.add_argument("action", nargs="?", default="serve", choices=["serve", "start", "at-logon", "remove"])
     sub.add_parser("session")
+    p = sub.add_parser("connect", help="the Claude app's entry for another computer: ftirt-mcp over SSH")
+    p.add_argument("--user", help="the account to log in with over SSH (default this one)")
+    p.add_argument("--host", help="this PC's name as the other computer reaches it (default its own name)")
+    p.add_argument("--on-path", action="store_true", help="ftirt-mcp is on the machine's PATH (the installer)")
     p = sub.add_parser("admin")
     p.add_argument("action", nargs="?", default="page", choices=["page", "init"])
     p.add_argument("--ssh", help="USER@PC: the instrument PC's page from this computer, over SSH")
@@ -165,6 +176,8 @@ def main(argv=None) -> int:
             return cmd_bridge(a)
         if a.cmd == "session":
             return cmd_session(a)
+        if a.cmd == "connect":
+            return cmd_connect(a)
         if a.cmd == "admin":
             return cmd_admin(a)
         if a.cmd == "admin-feed":

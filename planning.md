@@ -563,3 +563,11 @@ the warning ("Was something on the crystal? ..."), the reference kept. 301 s in 
 (%Transmittance, preview on). **Passed.** The film pressed down gives 0.49 against 0.21 at 16:18 (the film only laid
 on): the 0.02 threshold leaves a wide margin either way. OMNIC's current background is now the film one: a clean one
 collected after it (the check's second case, a clean background after a flagged one) is next.
+
+**A clean background after the flagged one, then a spectrum, 2026-12-11 16:51-16:56** (request
+`20261211_165111_551_233c`): `clean2` (the film off, 96.5 s) against the 16:45 reference: `background_change` 0.0072,
+"clean: now the reference" (the film background had not replaced the reference). `film` ("PET film", pressed, 95.7 s):
+`reliable`, absorbance range 0.474 (-0.057 to 0.613), no flat warning; the file's background time 16:53:10, the clean
+one. 255 s in all. **Passed: both checks, at the instrument.** Clean drift was 0.0072 over 8 min (0.0034 over 18 min
+at 16:06-16:24): still a third of the 0.02 threshold; worth watching over hours (the source, the room), but a wide
+margin against a film's 0.2-0.5.

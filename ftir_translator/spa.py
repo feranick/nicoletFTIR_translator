@@ -88,10 +88,10 @@ def write(path, title: str, x_first: float, x_last: float, y, scans: int, backgr
     struct.pack_into("<ff", head, 16, float(x_first), float(x_last))
     struct.pack_into("<I", head, 36, int(scans))
     struct.pack_into("<I", head, 52, int(background_scans))
-    start = TABLE + 16 * 4
     blocks = [(2, bytes(head)), (27, hist), (3, y.tobytes())]
     if ifg is not None:
         blocks.append((102, np.asarray(ifg, dtype="<f4").tobytes()))
+    start = TABLE + 16 * (len(blocks) + 1)            # +1: explicit key-0 terminator entry before block data
     out = bytearray(start)
     out[:len(SIGNATURE)] = SIGNATURE
     t = title.encode("latin-1", "replace")[:255]

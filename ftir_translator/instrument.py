@@ -145,7 +145,7 @@ class FTIR(Instrument):
         bad = [f"{k} read back {v['read']!r}, not {v['asked']!r}" for k, v in applied.items() if not v["ok"]]
         if bad:
             raise OmnicError("OMNIC did not take the settings: " + "; ".join(bad) + " (nothing collected)")
-        t0 = time.time()
+        t0 = time.monotonic()
         o.start(what, study.get("title"))
         seen, limit = False, S.estimate_s(study) * 2 + 60
         try:
@@ -154,10 +154,10 @@ class FTIR(Instrument):
                     o.stop()
                     self._wait_idle(o, STOP_S)
                     closed = o.close_collect_window()
-                    raise Stopped(f"STOP during the {what} ({time.time() - t0:.1f} s in): not kept (OMNIC keeps a "
+                    raise Stopped(f"STOP during the {what} ({time.monotonic() - t0:.1f} s in): not kept (OMNIC keeps a "
                                   f"partial only by its own Add button); {closed}")
                 busy = o.busy()
-                el = time.time() - t0
+                el = time.monotonic() - t0
                 if busy:
                     seen = True
                 elif seen or el > START_S:
@@ -172,7 +172,7 @@ class FTIR(Instrument):
         except (DDEError, OSError) as ex:
             self.reset()
             raise OmnicError(f"OMNIC stopped answering during the {what}: {ex}") from ex
-        seconds = round(time.time() - t0, 1)
+        seconds = round(time.monotonic() - t0, 1)
         if not seen:
             raise OmnicError(f"the {what} did not start (MenuStatus never busy within {START_S:.0f} s): a dialog in "
                              "OMNIC?")
@@ -316,10 +316,10 @@ class FTIR(Instrument):
             return {"range": {"put_back": all(v.get("ok") for v in done.values()), **changed}} if changed else {}
 
         o.autotune()
-        t0, seen, stages, last = time.time(), False, [], None
+        t0, seen, stages, last = time.monotonic(), False, [], None
         try:
             while True:
-                el = time.time() - t0
+                el = time.monotonic() - t0
                 if stopped():
                     o.stop()                # it ends AutoTune: idle within seconds (F4, 22:02)
                     self._wait_idle(o, STOP_S)
@@ -354,7 +354,7 @@ class FTIR(Instrument):
             raise OmnicError(f"OMNIC stopped answering during the alignment: {ex}") from ex
         final = o.result_current()
         if final and final != last:
-            stages.append({"s": round(time.time() - t0, 1), "stage": final})
+            stages.append({"s": round(time.monotonic() - t0, 1), "stage": final})
         done = "complete" in (final or "").lower()
         if not seen:
             raise OmnicError("the alignment did not start (MenuStatus never busy within "
@@ -365,7 +365,7 @@ class FTIR(Instrument):
             raise OmnicError(f"the alignment did not complete: OMNIC says {final!r}; collections are refused until a "
                              "full alignment has run")
         set_bench_state(alignment="complete", reference_due=True)
-        return {"aligned": True, "seconds": round(time.time() - t0, 1), "stages": stages, **rb,
+        return {"aligned": True, "seconds": round(time.monotonic() - t0, 1), "stages": stages, **rb,
                 "note": "the next background becomes the reference, and its interferogram (diagnostics) shows the "
                         "signal after the alignment"}
 
@@ -588,7 +588,9 @@ def set_bench_state(**kw) -> dict:
 
 def _put_background(dest: Path, src: Path, meta: dict) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(Path(src).read_bytes())
+    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(Path(src).read_bytes())
+    os.replace(tmp, dest)
     store.write_json(dest.with_suffix(".json"), meta)
 
 

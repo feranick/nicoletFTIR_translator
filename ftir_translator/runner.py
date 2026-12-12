@@ -71,7 +71,7 @@ def run(folder) -> dict:
     done = threading.Event()
     threading.Thread(target=_heartbeat, args=(f, done), daemon=True).start()
     lock = InstrumentLock(config.lock_path())
-    t0, acquisition, state, error, before, inst, answers = time.time(), 0.0, "failed", None, {}, None, {}
+    t0, acquisition, state, error, before, inst, answers = time.monotonic(), 0.0, "failed", None, {}, None, {}
     try:
         R.set_state(f, state="running", stage="taking the instrument", studies=len(order))
         busy = lock.take(req["id"], {"tool": "ftirt"})
@@ -132,22 +132,26 @@ def run(folder) -> dict:
                         break
                     continue
             R.set_state(f, stage="running", study=name, study_index=i + 1)
-            t = time.time()
+            t = time.monotonic()
             try:
                 res = KIND_RUNNERS[s["kind"]](inst, name, s, prof, f, stopped)
-                R.write_result(f, name, {"complete": True, "seconds": round(time.time() - t, 2), **res})
+                R.write_result(f, name, {"complete": True, "seconds": round(time.monotonic() - t, 2), **res})
             except instrument.Stopped as ex:
-                R.write_result(f, name, {"complete": False, "stopped": str(ex), "seconds": round(time.time() - t, 2)})
+                R.write_result(f, name, {"complete": False, "stopped": str(ex),
+                                         "seconds": round(time.monotonic() - t, 2)})
                 for rest in order[i + 1:]:
                     R.write_result(f, rest, {"complete": False, "skipped": "STOP before it started"})
                 state = "stopped"
                 break
             except OmnicError as ex:            # this collection failed; OMNIC said why: the request ends there
-                R.write_result(f, name, {"complete": False, "error": str(ex), "seconds": round(time.time() - t, 2)})
+                R.write_result(f, name, {"complete": False, "error": str(ex),
+                                         "seconds": round(time.monotonic() - t, 2)})
+                for rest in order[i + 1:]:
+                    R.write_result(f, rest, {"complete": False, "skipped": "not started: the request ended before"})
                 state, error = "failed", f"{name}: {ex}"
                 break
             finally:
-                acquisition += time.time() - t
+                acquisition += time.monotonic() - t
     except Refused as ex:
         state, error = "refused", str(ex)
     except Exception as ex:  # noqa: BLE001 - the request ends; the set-up is still put back
@@ -163,7 +167,7 @@ def run(folder) -> dict:
         lock.release(req["id"])
         stop = R.cancelled(f)
         R.set_state(f, state=state, stage=None, error=error, restored=restored,
-                    stopped_from=(stop or {}).get("by"), seconds=round(time.time() - t0, 1))
+                    stopped_from=(stop or {}).get("by"), seconds=round(time.monotonic() - t0, 1))
         done.set()
         try:
             from .facility import FAC

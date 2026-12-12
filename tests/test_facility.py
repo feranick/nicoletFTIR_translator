@@ -72,6 +72,10 @@ def test_admin_kinds_are_never_a_user_s(facility, monkeypatch):
 
 def test_the_lock_is_the_facility_s(facility):
     assert config.lock_path() == FAC.live_dir() / "sim_lock.json"
+    assert config.bridge_dir() == FAC.live_dir() / "sim_bridge"
+    for name in ("background_reference.spa", "background_reference.json", "background_last.spa",
+                 "background_last.json", "bench_state.json", "sim_bench_state.json", "sim_bridge"):
+        assert FAC.is_live(name), name
 
 
 @pytest.fixture()

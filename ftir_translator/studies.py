@@ -15,6 +15,7 @@ Laser verification is not a kind yet: its DDE command is not known (planning.md 
 """
 from __future__ import annotations
 
+import math
 import re
 
 ADMIN_KINDS = ("diagnostics", "alignment", "bench")
@@ -135,7 +136,8 @@ def check(name: str, study, prof: dict) -> list[str]:
     elif s > lim["scans_max"]:
         errors.append(f"{name}: scans {s} is over {lim['scans_max']:g} (the profile's scans_max)")
     r = study.get("resolution", c["resolution"])
-    if not isinstance(r, (int, float)) or isinstance(r, bool) or float(r) not in [float(x) for x in c["resolutions"]]:
+    if not isinstance(r, (int, float)) or isinstance(r, bool) or not math.isfinite(r) or \
+            float(r) not in [float(x) for x in c["resolutions"]]:
         errors.append(f"{name}: resolution {r!r}: one of {', '.join(f'{float(x):g}' for x in c['resolutions'])} "
                       "cm-1 (the profile's resolutions)")
     title = study.get("title", name if k == "spectrum" else None)
@@ -167,7 +169,7 @@ def _admin_check(name: str, study: dict, prof: dict) -> list[str]:
         for key, lst in (("gain", "gains"), ("velocity", "velocities")):
             if key in study:
                 v, allowed = study[key], [float(x) for x in b.get(lst, [])]
-                if not isinstance(v, (int, float)) or isinstance(v, bool) or \
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or \
                         not any(abs(float(v) - a) <= 1e-4 * max(1.0, a) for a in allowed):
                     errors.append(f"{name}: {key} {v!r}: one of {', '.join(f'{a:g}' for a in allowed)} (the "
                                   f"profile's bench.{lst})")

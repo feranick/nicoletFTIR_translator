@@ -74,3 +74,12 @@ def test_background_change_against_a_reference():
     with_sample = sb * 10 ** (-BANDS)
     assert checks.background_change(X, with_sample, X, sb) > 0.1
     assert checks.background_change(X[::2], clean[::2], X, sb) is None                 # another resolution
+
+
+def test_spa_write_with_interferogram_has_zero_terminator(tmp_path):
+    """spa.write reserves a key-0 terminator entry after all directory blocks (including key 102)."""
+    p = tmp_path / "bkg.spa"
+    spa.write(p, "bkg", 4000.0, 400.0, np.ones(16), 4, 4, "hist", ifg=np.ones(8))
+    raw = p.read_bytes()
+    assert raw[spa.TABLE + 16 * 4] == 0
+    assert spa.read(p)["points"] == 16 and len(spa.interferogram(p)) == 8

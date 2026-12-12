@@ -79,10 +79,8 @@ def direct() -> bool:
 
 def bridge_dir() -> Path:
     """The bridge's folder (labt's bridge: commands, answers, heartbeat): on a facility PC in live\\, shared by every
-    account; else this account's home."""
-    if facility_active():
-        return facility_dir() / "live" / "bridge"
-    return home() / "bridge"
+    account; else this account's home. The simulator's apart."""
+    return _live("bridge")
 
 
 def background_reference() -> Path:

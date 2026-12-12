@@ -60,10 +60,12 @@ def test_the_bridge_starts_omnic(bridged, chat_answers):
 
 def test_a_refusal_in_omnic_comes_back_as_its_reason(bridged, chat_answers):
     b, over, sim = bridged
-    r = api.run_studies({"s": {"kind": "spectrum"}}, wait_s=0, inline=True)      # no background in this OMNIC
+    r = api.run_studies({"s": {"kind": "spectrum"}, "after": {"kind": "background"}},
+                        order=["s", "after"], wait_s=0, inline=True)       # no background in this OMNIC
     answer_each(r["request"], ["yes"])
     st = until(ended(r["request"]))
     assert st["state"] == "failed" and "OMNIC refused [CollectSample" in st["results"]["s"]["error"]
+    assert st["results"]["after"]["complete"] is False and "not started" in st["results"]["after"]["skipped"]
 
 
 def test_no_bridge_refuses_saying_how_to_start_it(env, monkeypatch):

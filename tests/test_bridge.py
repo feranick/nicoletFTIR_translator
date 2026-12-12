@@ -149,8 +149,27 @@ def test_stop_from_the_panel(env, chat_answers, monkeypatch):
 def test_the_session_window_never_waits_on_the_bridge(env, monkeypatch):
     """labt's window calls Panel.view every second on its own thread: it reads the bridge's heartbeat only (2026-12-11
     21:25: waiting on the bridge, whose DDE broadcast waited on this window, slowed the whole desktop)."""
-    from ftir_translator import facility_session as FS
+    import threading
+    from ftir_translator import facility_session as FS, session as SE
     monkeypatch.setattr(instrument, "connect", lambda: pytest.fail("Panel.view called the instrument"))
+    # nor OMNIC's object built some other way (instrument.OmnicDDE(), Simulated()): no FTIR.status on the window's
+    # thread while view() runs; the bridge's own thread may (labt 2026.12.12.7's local() check, ftirt's form)
+    in_view, status = threading.local(), instrument.FTIR.status
+
+    def guarded_status(self, *a, **k):
+        if getattr(in_view, "on", False):
+            pytest.fail("Panel.view asked OMNIC (FTIR.status) on the window's thread")
+        return status(self, *a, **k)
+    monkeypatch.setattr(instrument.FTIR, "status", guarded_status)
+    view = SE.Panel.view
+
+    def marked_view(self):
+        in_view.on = True
+        try:
+            return view(self)
+        finally:
+            in_view.on = False
+    monkeypatch.setattr(SE.Panel, "view", marked_view)
     rows = dict(FS.Panel().view()["rows"])
     assert rows["the FTIR"].startswith("not known") and rows["the bridge"] == "not running"
     b = FS.host_bridge()

@@ -37,24 +37,40 @@ def end_hosted() -> None:
         b.end_when_free(lambda: InstrumentLock(config.lock_path()).holder())
 
 
+def _omnic_text() -> str:
+    from lab_translator import bridge as B
+    c = B.Client("ftirt", config.bridge_dir())
+    hb = c.heartbeat()
+    ok, why = c.alive(hb)
+    if not ok:
+        return f"not known: {why}"
+    d = hb.get("instrument") or {}
+    if not d:
+        return "not looked at yet"
+    if not d.get("reachable"):
+        return f"not reachable: {d.get('why') or 'OMNIC does not answer'}"
+    return "reachable, " + ("busy" if d.get("busy") else "idle") + (
+        f"; a dialog waits: {', '.join(d['dialogs'])}" if d.get("dialogs") else "")
+
+
 def _bridge_row() -> list:
     if HOSTED.get("bridge"):
         return ["the bridge", "in this window"]
     from lab_translator import bridge as B
-    hb = B.Client("ftirt", config.bridge_dir()).heartbeat()
-    alive = hb and hb.get("state") != "stopped"
-    return ["the bridge", f"another (pid {hb.get('pid')})" if alive else "not running"]
+    c = B.Client("ftirt", config.bridge_dir())
+    hb = c.heartbeat()
+    return ["the bridge", f"another (pid {hb.get('pid')})" if c.alive(hb)[0] else "not running"]
 
 
 class Panel:
     """What labt's session window shows of ftirt (labt.sessionui: view, stop, answer, close)."""
 
     def view(self) -> dict:
-        try:
-            st = instrument.connect().status()
-            rows = [["the FTIR", "reachable" if st.get("reachable") else f"not reachable: {st.get('why')}"]]
-        except Exception as ex:  # noqa: BLE001
-            rows = [["the FTIR", f"not reachable: {ex}"]]
+        """Called by labt's window every second, on its own thread: files only, never a call to the bridge. OMNIC's
+        state is the bridge's heartbeat (it refreshes it every few seconds). Until 2026.12.11.47 this asked the bridge
+        for its status and waited: the bridge, in this process, opened DDE conversations, whose broadcast waits for
+        every top-level window, this one too, which was waiting on the bridge (the desktop slowed down, 21:25)."""
+        rows = [["the FTIR", _omnic_text()]]
         try:
             rows.append(_bridge_row())
         except Exception:  # noqa: BLE001

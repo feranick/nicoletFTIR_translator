@@ -121,3 +121,19 @@ def test_ftirt_session_runs_the_bridge_and_shows_it(env, chat_answers):
     s.set_on_top(False)
     assert s.on_top() is False
     assert s.stop_when_free() and over.client.heartbeat()["state"] == "stopped"
+
+
+def test_the_session_window_never_waits_on_the_bridge(env, monkeypatch):
+    """labt's window calls Panel.view every second on its own thread: it reads the bridge's heartbeat only (2026-12-11
+    21:25: waiting on the bridge, whose DDE broadcast waited on this window, slowed the whole desktop)."""
+    from ftir_translator import facility_session as FS
+    monkeypatch.setattr(instrument, "connect", lambda: pytest.fail("Panel.view called the instrument"))
+    rows = dict(FS.Panel().view()["rows"])
+    assert rows["the FTIR"].startswith("not known") and rows["the bridge"] == "not running"
+    b = FS.host_bridge()
+    try:
+        until(lambda: dict(FS.Panel().view()["rows"])["the FTIR"].startswith("reachable"))
+        assert dict(FS.Panel().view()["rows"])["the bridge"] == "in this window"
+    finally:
+        FS.end_hosted()
+    assert b is not None

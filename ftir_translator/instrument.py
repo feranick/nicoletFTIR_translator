@@ -397,6 +397,17 @@ class OmnicDDE(FTIR):
         return None
 
     def status(self) -> dict:
+        """No conversation yet: OMNIC must run in this session before ftirt opens one. Opening a DDE conversation
+        broadcasts to every top-level window and waits for each; while OMNIC was closed the heartbeat did that every
+        few seconds, and with labt's session window waiting on the bridge in the same process the whole desktop
+        slowed down (2026-12-11 21:25)."""
+        if getattr(self._local, "client", None) is None and sys.platform == "win32":
+            mine, theirs = _sessions()
+            if mine not in theirs:
+                why = (f"OMNIC runs in Windows session {', '.join(map(str, theirs))} and ftirt in session {mine} "
+                       "(over SSH?): DDE does not cross sessions; ftirt session at the PC runs the bridge there"
+                       if theirs else "OMNIC is not running: start it on the instrument PC")
+                return {"reachable": False, "simulated": False, "why": why}
         st = super().status()
         if st.get("reachable"):
             _remember_exe()
@@ -414,27 +425,33 @@ class OmnicDDE(FTIR):
         return f"OMNIC does not answer DDE: {ex}"
 
 
-def _tasklist_omnic() -> str:
-    """`tasklist` for omnic32.exe (CSV), with no console window: the bridge runs windowless (pythonw) and asks every
-    few seconds, and each tasklist without CREATE_NO_WINDOW flashed a console on the PC's desktop (2026-12-11 17:55,
-    as dsxt's 2026.12.09.8)."""
-    import subprocess
-    return subprocess.run(["tasklist", "/FO", "CSV", "/NH", "/FI", "IMAGENAME eq omnic32.exe"], capture_output=True,
-                          text=True, timeout=20, stdin=subprocess.DEVNULL,
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+def _session_of(pid: int) -> int | None:
+    import ctypes
+    sid = ctypes.c_ulong()
+    return sid.value if ctypes.windll.kernel32.ProcessIdToSessionId(int(pid), ctypes.byref(sid)) else None
+
+
+def _omnic_processes() -> list[tuple[int, int | None]]:
+    """[(pid, Windows session)] of omnic32.exe, read with psutil (labt's dependency): no process started for it.
+    Until 2026.12.11.47 a `tasklist` ran at every heartbeat (a console flashed until .41)."""
+    if sys.platform != "win32":
+        return []
+    import psutil
+    out = []
+    for p in psutil.process_iter(["name"]):
+        try:
+            if (p.info.get("name") or "").lower() == "omnic32.exe":
+                out.append((p.pid, _session_of(p.pid)))
+        except (psutil.Error, OSError):
+            continue
+    return out
 
 
 def _sessions() -> tuple[int | None, list[int]]:
     """(this process's Windows session, the sessions omnic32.exe runs in)."""
     if sys.platform != "win32":
         return None, []
-    import ctypes
-    sid = ctypes.c_ulong()
-    ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(sid))
-    out = _tasklist_omnic()
-    theirs = sorted({int(p[3]) for line in out.splitlines()
-                     if len(p := [x.strip('"') for x in line.split('","')]) >= 5 and p[3].isdigit()})
-    return sid.value, theirs
+    return _session_of(os.getpid()), sorted({s for _, s in _omnic_processes() if s is not None})
 
 
 def _omnic_dialogs() -> list[str]:
@@ -444,9 +461,7 @@ def _omnic_dialogs() -> list[str]:
         return []
     import ctypes
     from ctypes import wintypes as w
-    out = _tasklist_omnic()
-    pids = {int(p[1]) for line in out.splitlines()
-            if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()}
+    pids = {pid for pid, _ in _omnic_processes()}
     u = ctypes.windll.user32
     titles: list[str] = []
 
@@ -476,9 +491,7 @@ def _remember_exe() -> None:
     _remember_exe.done = True
     try:
         import ctypes
-        out = _tasklist_omnic()
-        pids = [int(p[1]) for line in out.splitlines()
-                if len(p := [x.strip('"') for x in line.split('","')]) >= 2 and p[1].isdigit()]
+        pids = [pid for pid, _ in _omnic_processes()]
         if not pids:
             return
         k32 = ctypes.windll.kernel32

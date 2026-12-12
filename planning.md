@@ -752,3 +752,18 @@ removed first: `ftirt bridge remove`, `pip uninstall ftir-translator`): installe
 good (E0). Installed again with the Claude app running and connected: the setup ended the connections (ftirt-mcp
 over SSH) and installed correctly (E2), as dsxt's and phnt's installers do. Next: E3 (a reboot: the bridge at
 log-in), E4 (`ftirt admin init`), and phase 6 over RDP.
+
+**E4 at the PC, 2026-12-11 21:10-21:25** (2026.12.11.47, over RDP): `ftirt admin init`, then ftirt session again: labt's
+session window, as phnt's (the line with brkrspc-ftir...:8913, code, fingerprint, QR code; the FTIR; Yes / No; STOP;
+End session), hosting the bridge. **But the whole desktop became slow while it was open** (windows slow to open; closing
+it took seconds; after it, responsive again). Cause: labt's window polls `Panel.view()` every second on
+its Tk thread; ftirt's view asked the bridge, in the same process, for OMNIC's status and waited up to 30 s; the bridge
+opened a DDE conversation (a new one each time while OMNIC was closed); DdeConnect broadcasts WM_DDE_INITIATE to every
+top-level window and waits for each, the session window included, which was waiting on the bridge; every other
+program's DDE (Explorer opens files and programs by DDE) waited on that window too. **2026.12.11.48:** the view reads
+the heartbeat only (no call to the bridge from the window's thread); no DDE conversation is opened while omnic32.exe is
+not running in ftirt's session (psutil); psutil replaces `tasklist`. To check at the PC: the desktop's speed with the
+session open, OMNIC closed and open. **For labt:** a translator's `view()` runs on the Tk thread every second, so it
+must never wait on the instrument or the bridge; worth saying in sessionui's docstring and the template's
+facility_session (instront's and dsxt's views to check too).
+

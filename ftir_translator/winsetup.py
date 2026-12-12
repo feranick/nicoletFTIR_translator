@@ -73,7 +73,7 @@ def install(python: Path, bindir: Path, on_path: bool, compile_: bool, log: W.Lo
     if not check(log):
         log("the installed packages do not load: the installation is incomplete")
         return 1
-    W.check_tk(log, "ftirt session's window (the bridge, the request, STOP; a facility PC's pairing)",
+    W.check_tk(log, "the ftirt session window (the bridge, the request, STOP; a facility PC's pairing)",
                "the go-ahead is then `ftirt confirm`")
     omnic(log)
     if compile_:

@@ -26,7 +26,12 @@ def test_install_writes_the_entry_with_ftirt_mcp_on_the_path(tmp_path, monkeypat
     assert added == [(tmp_path / "bin", True)]               # every account's PATH
     text = (tmp_path / "connect.txt").read_text()
     assert '"ftirt-mcp"' in text and "Start > ftirt > ftirt session" in text
-    assert "the MCP server loads" in (tmp_path / "install.log").read_text()
+    log_text = (tmp_path / "install.log").read_text()
+    assert "the MCP server loads" in log_text
+    # the release workflow's check (installer job), when Tk loads: its line must match (2026.12.11.46 did not)
+    import re
+    tk = [ln for ln in log_text.splitlines() if "tkinter" in ln]
+    assert not tk or "no tkinter" in tk[0] or re.search(r"tkinter .*session window .*can open", tk[0]), tk
 
 
 def test_without_the_path_the_entry_names_the_python(tmp_path, monkeypatch):

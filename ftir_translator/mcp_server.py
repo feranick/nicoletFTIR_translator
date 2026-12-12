@@ -87,8 +87,9 @@ def _compacted(out: dict) -> dict:
     stays in the request's folder (each study's result.json) and in the CLI's answer at the PC. ftirt's results carry
     no spectrum (it is in the .spa and .csv files), so this guards against a list growing later."""
     from lab_translator import compact
+    from . import studies
     f = api.STORE.find(out.get("request")) if isinstance(out, dict) and out.get("request") else None
-    return compact.answer(out, full_in=str(f) if f else None)
+    return compact.answer(out, full_in=str(f) if f else None, keep=studies.WHOLE_IN_CHAT, cut=studies.CUT_IN_CHAT)
 
 
 def wait_cap(limit: float) -> float:

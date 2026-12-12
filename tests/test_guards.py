@@ -34,3 +34,19 @@ def test_long_lists_reach_the_chat_compacted(monkeypatch, chat_answers):
     assert out["compacted"] == {"results.d.readings": {"shown": 30, "of": 500}}
     assert "result.json" in out["compacted_note"]
     assert len(api.study_status(r["request"])["results"]["d"]["readings"]) == 500
+
+
+def test_tables_stay_whole_series_are_cut(monkeypatch, chat_answers):
+    """labt 2026.12.12.6, CUT_IN_CHAT "series": a list of records with text (a table: every row counts) reaches the
+    chat whole, whatever its length; a list of numbers is cut."""
+    def both(inst, name, study, prof, folder, stopped):
+        return {"stages": [{"s": float(i), "stage": f"stage {i}"} for i in range(80)],
+                "values": [float(i) for i in range(500)]}
+    monkeypatch.setitem(runner.KIND_RUNNERS, "diagnostics", both)
+    r = api.run_studies({"d": {"kind": "diagnostics"}}, wait_s=0, inline=True)
+    until(ended(r["request"]))
+    out = mcp_server._compacted(api.study_status(r["request"]))
+    assert len(out["results"]["d"]["stages"]) == 80
+    assert len(out["results"]["d"]["values"]) == 30
+    assert out["compacted"] == {"results.d.values": {"shown": 30, "of": 500}}
+

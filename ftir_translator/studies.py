@@ -22,6 +22,12 @@ ADMIN_KINDS = ("diagnostics", "alignment", "bench")
 KINDS = ("background", "spectrum") + ADMIN_KINDS
 DEFAULT_KINDS = ("background", "spectrum")      # what a facility user may run until an admin allows otherwise
 GO_AHEAD_KINDS = ("background", "spectrum", "alignment")    # a person allows each, at the PC (or in the chat)
+# What a chat gets of the results (labt's compact, 2026.12.12.6): lists over 30 items cut to 30 evenly spaced ones.
+# "series" cuts only lists of numbers, of rows of numbers or of records of numbers: ftirt's tables (an alignment's
+# stages, warnings, a request's studies) stay whole whatever their length; a spectrum's values, were one ever put in a
+# result (today they are in the .spa and .csv files), would be cut. WHOLE_IN_CHAT names more parts to keep whole.
+WHOLE_IN_CHAT: tuple = ()
+CUT_IN_CHAT = "series"
 FORMATS = ("absorbance", "transmittance")
 KEYS = {"background": ("kind", "scans", "resolution", "title"),
         "spectrum": ("kind", "scans", "resolution", "title", "format"),

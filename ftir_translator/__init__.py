@@ -2,7 +2,7 @@
 
 See README.md and planning.md. The version is set here only.
 """
-__version__ = "2026.12.12.8"           # YYYY.MM.DD.N; the tag the same
+__version__ = "2026.12.12.9"           # YYYY.MM.DD.N; the tag the same
 
 
 def _installing() -> bool:

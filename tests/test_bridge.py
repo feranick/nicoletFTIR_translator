@@ -161,14 +161,13 @@ def test_the_session_window_never_waits_on_the_bridge(env, monkeypatch):
 
 
 def test_the_log_in_shortcuts_minimized_reaches_labts_window(monkeypatch):
-    """E3 (2026-12-12 00:53): at log-in the facility session opened as a full window: labt's sessionui.main takes no
-    'minimized', and Tk ignores the shortcut's SW_SHOWMINIMIZED. The panel iconifies the window at its first view."""
+    """E3 (2026-12-12 00:53): at log-in the facility session opened as a full window: labt's sessionui.main took no
+    'minimized' until labt 2026.12.12.1; ftirt passes `--minimized` through to it."""
+    from lab_translator import sessionui
     from ftir_translator import facility_session as FS
-    seen = []
-    monkeypatch.setattr(FS, "_iconify", lambda: seen.append(1))
-    p = FS.Panel(minimized=True)
-    p.view()
-    p.view()
-    FS.Panel().view()
-    assert seen == [1]
-
+    seen = {}
+    monkeypatch.setattr(FS.FAC, "active", lambda: True)
+    monkeypatch.setattr(sessionui, "main", lambda factory, panel, close_extra=None, minimized=False:
+                        seen.update(minimized=minimized, panel=type(panel).__name__) or 0)
+    assert FS.main(minimized=True) == 0 and seen == {"minimized": True, "panel": "Panel"}
+    assert FS.main() == 0 and seen["minimized"] is False

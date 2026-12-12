@@ -878,3 +878,8 @@ the chat, `operator.chat_answers`).
   shows "reachable, idle", closes and stops it. At the PC: E3 and E4 again (the facility window, minimized at log-in,
   hosting the bridge), and E0b (the single mode, on a PC without the facility: not this one).
 
+**labt 2026.12.12.1** (2026-12-12 01:33): labt took notes 3 and 4 of section 2.6: the template's `Panel.rows` reads the
+bridge's heartbeat (the rule "a panel's view() never waits" written in sessionui, the template and GUIDE.md), and
+`sessionui.main` takes `minimized=`. ftirt 2026.12.12.1 passes `--minimized` to it and drops its own iconify (.50-.51).
+Still open for labt: note 1, `order` for `run_studies` in the template and labt-client (ftirt .49 has it).
+

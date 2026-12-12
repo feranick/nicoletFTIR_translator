@@ -8,9 +8,8 @@ user who starts a session at the PC has the bridge in their own desktop, where t
 session (End session, the window closed, the installer's request to end), after a running request has put OMNIC's
 settings back (labt's end_when_free).
 
-labt's facility window (sessionui.main, labt 2026.12.10.23) takes no 'minimized': the log-in shortcut's
-`--minimized` is honoured here, the panel iconifying the window at its first view (E3, 2026-12-12 00:53: a full
-window at log-in; planning.md 2.6, note 3).
+The log-in shortcut's `--minimized` goes to labt's window (sessionui.main's `minimized`, labt 2026.12.12.1; E3,
+2026-12-12 00:53: a full window at log-in, ftirt .50-.51 iconified it from the panel instead).
 """
 from __future__ import annotations
 
@@ -46,21 +45,8 @@ def _bridge_row() -> list:
     return ["the bridge", f"another (pid {hb.get('pid')}, {hb.get('kind')})" if c.alive(hb)[0] else "not running"]
 
 
-def _iconify() -> None:
-    try:
-        import tkinter
-        root = tkinter._default_root            # labt's window, the process's first Tk
-        if root is not None:
-            root.iconify()
-    except Exception:  # noqa: BLE001 - a window left open is no failure
-        pass
-
-
 class Panel(session.Panel):
-    """session.Panel, with where the bridge runs; minimized at its first view when asked."""
-
-    def __init__(self, minimized: bool = False):
-        self._minimize = minimized
+    """session.Panel, with where the bridge runs."""
 
     def rows(self) -> list:
         rows = super().rows()
@@ -69,12 +55,6 @@ class Panel(session.Panel):
         except Exception:  # noqa: BLE001
             pass
         return rows
-
-    def view(self) -> dict:
-        if self._minimize:             # view() is the first call on the window's Tk thread
-            self._minimize = False
-            _iconify()
-        return super().view()
 
 
 def main(minimized: bool = False) -> int:
@@ -91,6 +71,6 @@ def main(minimized: bool = False) -> int:
         return s
     with_instructions()
     try:
-        return sessionui.main(factory, Panel(minimized=minimized), close_extra=end_hosted)
+        return sessionui.main(factory, Panel(), close_extra=end_hosted, minimized=minimized)
     finally:
         end_hosted()

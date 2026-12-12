@@ -118,3 +118,28 @@ def test_the_client_tool_list_is_current():
     """client_tools/ftirt.json is what labt-client-ftirt shows before pairing: regenerate it when the tools change
     (python -m lab_translator.build_client tools --instrument ftir_translator.facility:INSTRUMENT --out client_tools/ftirt.json)."""
     assert build_client.stale_tools(TOOLS, INSTRUMENT) == []
+
+
+def test_the_windows_reach_clears_once_its_bridge_serves(facility, monkeypatch):
+    """instront, 2026-12-12 (labt 2026.12.12.2): the session's first reach check ran before the window's bridge
+    served, and "cannot be reached" stayed red. OMNIC is reached only through the bridge here, as at the PC; the
+    window starts its bridge, then checks again at once."""
+    import time
+    from lab_translator.bridge import Client
+    from ftir_translator import facility_session
+
+    def through_the_bridge():
+        ok, why = Client("ftirt", config.bridge_dir()).alive()
+        return {"ok": True} if ok else {"ok": False, "error": why, "note": "the FTIR cannot be reached"}
+    monkeypatch.setattr(INSTRUMENT, "reach_check", through_the_bridge)
+    s = facility_session.make_session(serve=False)
+    try:
+        assert facility_session.HOSTED.get("host") is not None
+        for _ in range(200):
+            if s.reach and s.reach.get("ok"):
+                break
+            time.sleep(0.02)
+        assert s.reach == {"ok": True}                    # at once: no wait for labt's next check
+    finally:
+        s.end("test")
+        facility_session.end_hosted()

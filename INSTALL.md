@@ -98,7 +98,10 @@ nothing changes until an admin makes the facility folder.
 2. **The admin page**: *Start > ftirt > ftirt admin page* (elevated, on the PC) or `ftirt admin --ssh <user>@<pc>`
    from your Mac (over SSH, nothing new listens on the PC). Allow accounts, the kinds each may run (`background` and
    `spectrum`; the admin's kinds, `diagnostics`, `alignment` and `bench`, are never a user's), and lower the limits
-   (longest study, most scans). Usage per account, CSV.
+   (longest study, most scans). Usage per account, CSV. *For users*: the address users' computers reach this PC at.
+   The line gives the PC's own name (`brkrspc-ftir.mit.edu`); if users' computers cannot reach the PC by that name
+   (only by its IP, say, as on the Instron's PC), set the address they can reach there: the session's line and its
+   certificate then carry it (saving it remakes the certificate, so its fingerprint is the one users' lines show).
 3. **A user**, logged in at the PC: *Start > ftirt > ftirt session*. The window shows the line to pair a chat
    (address, code, fingerprint; also as a QR code), the FTIR and the request with its go-ahead (Yes / No) and STOP.
    It hosts the bridge, in the user's own desktop, where their OMNIC runs (another account's session serving it

@@ -57,20 +57,27 @@ class Panel(session.Panel):
         return rows
 
 
+def make_session(serve: bool = True):
+    """The session, then the bridge in this window. Refused (not allowed, another account's session): no bridge
+    started. The session's first reach check runs before the bridge serves (OMNIC is reached through it), so it is
+    checked again at once; labt (2026.12.12.2) also checks again every 10 s while it fails, which covers OMNIC opened
+    after the session started (instront 2026-12-12: "cannot be reached ... the bridge has never run" stayed red)."""
+    from lab_translator import sessions
+    s = sessions.Session(FAC, serve=serve)
+    if host_bridge():
+        s.recheck_reach()
+    return s
+
+
 def main(minimized: bool = False) -> int:
-    from lab_translator import sessions, sessionui
+    from lab_translator import sessionui
     from .runner import LIFE
     if not FAC.active():
         print("ftirt session is for a facility PC: ftirt admin init first (an Administrator, once)")
         return 1
     LIFE.watch_exit(on_exit=end_hosted)
-
-    def factory():
-        s = sessions.Session(FAC)          # refused (not allowed, another account's session): no bridge started
-        host_bridge()
-        return s
     with_instructions()
     try:
-        return sessionui.main(factory, Panel(), close_extra=end_hosted, minimized=minimized)
+        return sessionui.main(make_session, Panel(), close_extra=end_hosted, minimized=minimized)
     finally:
         end_hosted()

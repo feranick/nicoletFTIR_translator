@@ -79,7 +79,8 @@ def run(folder) -> dict:
             raise Refused(f"the FTIR is busy with request {busy.get('request')} ({busy.get('user')}, since "
                           f"{busy.get('since')}): wait, or cancel it")
         if not config.simulated() and not prof.get("reviewed"):
-            raise Refused("the profile was not reviewed by a person: ftirt profile show, then set reviewed")
+            raise Refused("the profile was not reviewed by a person: `ftirt profile show`, then "
+                          "`ftirt profile set reviewed true`")
         inst = instrument.connect()
         R.set_state(f, stage="OMNIC running?")
         up = inst.ensure_running(prof, progress=lambda msg: R.set_state(f, stage=msg))

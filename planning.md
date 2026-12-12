@@ -883,3 +883,8 @@ bridge's heartbeat (the rule "a panel's view() never waits" written in sessionui
 `sessionui.main` takes `minimized=`. ftirt 2026.12.12.1 passes `--minimized` to it and drops its own iconify (.50-.51).
 Still open for labt: note 1, `order` for `run_studies` in the template and labt-client (ftirt .49 has it).
 
+**labt 2026.12.12.2** (instront's findings, 2026-12-12): ftirt 2026.12.12.2 starts the facility window's bridge right
+after the session's refusals and re-checks the reach at once (`make_session`); labt re-checks every 10 s while it fails.
+At the PC: the facility window with OMNIC closed shows "cannot be reached"; once OMNIC is open (by hand, or by a
+request), the line clears within 10 s (E3b).
+

@@ -65,11 +65,17 @@ def _bridge_row() -> list:
 class Panel:
     """What labt's session window shows of ftirt (labt.sessionui: view, stop, answer, close)."""
 
+    def __init__(self, minimized: bool = False):
+        self._minimize = minimized
+
     def view(self) -> dict:
         """Called by labt's window every second, on its own thread: files only, never a call to the bridge. OMNIC's
         state is the bridge's heartbeat (it refreshes it every few seconds). Until 2026.12.11.47 this asked the bridge
         for its status and waited: the bridge, in this process, opened DDE conversations, whose broadcast waits for
         every top-level window, this one too, which was waiting on the bridge (the desktop slowed down, 21:25)."""
+        if self._minimize:                 # the log-in shortcut's --minimized: labt's sessionui.main takes no such
+            self._minimize = False         # option (E3, 2026-12-12 00:53: a full window), and Tk ignores the
+            _iconify()                     # shortcut's SW_SHOWMINIMIZED; view() is the first call on its Tk thread
         rows = [["the FTIR", _omnic_text()]]
         try:
             rows.append(_bridge_row())
@@ -99,7 +105,17 @@ class Panel:
         pass
 
 
-def main() -> int:
+def _iconify() -> None:
+    try:
+        import tkinter
+        root = tkinter._default_root            # labt's window, the process's first Tk
+        if root is not None:
+            root.iconify()
+    except Exception:  # noqa: BLE001 - a window left open is no failure
+        pass
+
+
+def main(minimized: bool = False) -> int:
     from lab_translator import sessions, sessionui
     from .runner import LIFE
     if not FAC.active():
@@ -113,6 +129,6 @@ def main() -> int:
         return s
     with_instructions()
     try:
-        return sessionui.main(factory, Panel(), close_extra=end_hosted)
+        return sessionui.main(factory, Panel(minimized=minimized), close_extra=end_hosted)
     finally:
         end_hosted()

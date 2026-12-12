@@ -67,6 +67,12 @@ connections and installed correctly, as dsxt's and phnt's do.
 
 | Test | Steps | Expected | Remote |
 |---|---|---|---|
+E3 **passed** 2026-12-12 00:45-00:55 (2026.12.11.49, over RDP): the setup again with "Start the session at log-in";
+Windows restarted, `ferralis` logged in (RDP), nothing started: the session window was open (but as a full window,
+not minimized: fixed in 2026.12.12.50), the chat reached ftirt through its bridge at once ("OMNIC is not running"), and
+a `diagnostics` request started OMNIC there; OMNIC's "Smart Accessory Change" dialog (answered over RDP: Diamond)
+named in the request's stage while it waited, then the study ran (111 s in all). The bench as before the restart.
+
 E4 **passed** 2026-12-11 21:10-21:39 (2026.12.11.47-.48, over RDP): after `ftirt admin init`, ftirt session is labt's
 window (the line, code, fingerprint and QR code; the FTIR; STOP; End session) hosting the bridge. With .47 the whole
 desktop slowed down while it was open; .48 fixed it (normal with OMNIC open and closed, 21:39).
@@ -103,6 +109,15 @@ background after an alignment flagged as having bands.
 | F4 | `alignment`, then STOP from the chat after about 60 s | what Result Current says ("Auto alignment stopped"?) and whether OMNIC is idle within 15 s; if not: how AutoTune is stopped (a person at the PC) | yes |
 | F5 | Probe, a person at the PC: `dde_check.ps1 -Items "MenuStatus LaserAdjustment"`, then Diagnostic tab > Laser Verification... by hand, noting what it asks for | what laser verification needs (a standard in the beam? a dialog?); then whether `[LaserAdjustment]` opens the same; where "Last verified" is kept | no: a person decides each step |
 | F6 | The C6 fix's probe (planning.md section 3, 17:57): `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, `-Items "MenuStatus Add;MenuStatus CollectSample"`, `-Exec "[Add]"`, then the Window menu | the partial added to Window1, the Collect Sample window closed; then a collection after it a new spectrum | yes (an empty crystal) |
+F7-F9 **passed** 2026-12-12 00:27-00:42 (2026.12.11.49, over RDP, the cover in; every go-ahead answered in the chat).
+F9: after OMNIC's restart the range 4000-400, no range warning; a background (98.3 s) the new reference; signal 0.948.
+F7: a spectrum STOPped 34.2 s in: "not kept ...; closed 'OMNIC - [Collect Sample]'"; the next spectrum reliable,
+its own title, 4000-400 (flagged flat: the cover against the cover, span 0.0146): **C6 passes**. F8: an alignment
+STOPped 74.4 s in: the bench "may now be out of alignment", and **the range put back over DDE: 5500 -> 4000**
+(Bench HighCutoff poked and read back: a stopped AutoTune does set 5500); a background then refused in 0.6 s ("A full
+alignment must run first"), no question asked; a full alignment (221 s), then a background: "the first background
+after an alignment: now the reference"; signal 0.9845, no range warning.
+
 | F7 | (.49) C6 again: a background, then a spectrum STOPped from the chat about 30 s in, then a spectrum | the stopped one "not kept; closed 'OMNIC - [Collect Sample]'"; no Collect Sample window left; the next spectrum reliable, its own title (C6 passes) | yes (the cover) |
 | F8 | (.49) An alignment STOPped from the chat; then a background request; then an alignment and a background | the stop says the bench may be out of alignment, the range put back (4000); the background refused ("A full alignment must run first"); after the alignment the background is "the first background after an alignment: now the reference"; `diagnostics` without a range warning | yes |
 | F9 | (.49) Restart OMNIC (default.exp again: 4000-400), a background, `diagnostics` | no `range_warning`; Collect Status without "the background spectral range is not good" | yes |

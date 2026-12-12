@@ -137,3 +137,17 @@ def test_the_session_window_never_waits_on_the_bridge(env, monkeypatch):
     finally:
         FS.end_hosted()
     assert b is not None
+
+
+def test_the_log_in_shortcuts_minimized_reaches_labts_window(monkeypatch):
+    """E3 (2026-12-12 00:53): at log-in the facility session opened as a full window: labt's sessionui.main takes no
+    'minimized', and Tk ignores the shortcut's SW_SHOWMINIMIZED. The panel iconifies the window at its first view."""
+    from ftir_translator import facility_session as FS
+    seen = []
+    monkeypatch.setattr(FS, "_iconify", lambda: seen.append(1))
+    p = FS.Panel(minimized=True)
+    p.view()
+    p.view()
+    FS.Panel().view()
+    assert seen == [1]
+

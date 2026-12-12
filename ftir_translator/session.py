@@ -256,7 +256,7 @@ def main(minimized: bool = False, close_after: float | None = None) -> int:
     from .runner import LIFE
     if config.facility_active() and not close_after:     # a facility PC: labt's session (pairing, policy, the line)
         from . import facility_session
-        return facility_session.main()
+        return facility_session.main(minimized=minimized)
     s = Session()
     other = s.other()
     if other:

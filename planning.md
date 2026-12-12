@@ -575,6 +575,11 @@ tagged:** ftirt's session.py gives way to `bridge.Host` and `sessionui.single_ma
    image) is exposed. ftirt 2026.12.11.49: `run_studies(studies, order=[...])`, checked (each name once), and
    study_format's conventions and the MCP instructions say to give it. Worth the same in labt's template
    (`requests.create` already stores an order) and in labt-client's `run_studies`.
+3. **`sessionui.main` takes no "minimized"** (E3, 2026-12-12 00:53): a translator's log-in shortcut starts its session
+   minimized (`--minimized`, and the shortcut's own SW_SHOWMINIMIZED, which Tk ignores); on a facility PC the
+   translator hands over to labt's window and the flag is lost: a full window at every log-in. ftirt 2026.12.12.50
+   iconifies the window at the panel's first `view()` (`tkinter._default_root`); a `minimized=` for
+   `sessionui.main` would serve every translator (dsxt's and instront's log-in shortcuts too).
 2. **A Tk panel's `view()` must never wait** (the .48 slowdown, section 3): it runs on the window's thread every
    second; anything it shows comes from the heartbeat or a cache. Worth a line in `sessionui`'s docstring and in the
    template's facility_session.
@@ -822,4 +827,25 @@ it).
 - Also: `ftirt-mcp` had not started since 18:58: the Mac's entry still named the pip install's
   `python.exe -m ftir_translator.mcp_server` (INSTALL.md's step 4 not done): connect.txt and the finish page now say
   so. `operator.chat_answers` turned on (21:59): the go-ahead from the chat.
+
+**F7-F9 and E3 at the PC, 2026-12-12 00:27-00:55** (2026.12.11.49, over RDP; the cover in; every go-ahead answered in
+the chat, `operator.chat_answers`).
+- **F9** (OMNIC restarted: default.exp): the range 4000-400 again, no range warning (request 20261212_002707_598_4ba1);
+  a background (00:29, 98.3 s) became the reference (the one before was at 5500: nothing to compare); signal 0.948.
+- **F7** (C6 again): a spectrum STOPped 34.2 s in: "not kept (OMNIC keeps a partial only by its own Add button);
+  closed 'OMNIC - [Collect Sample]'" (ftirt read OMNIC's title and sent [CloseWindow]); the next spectrum
+  (`F7_after`) reliable, its own title, 32 scans, 4000-400, against the 00:29 background; flagged flat (span 0.0146,
+  the cover against the cover: the check works; and the noise is near its 0.02 limit: to calibrate, the noise series).
+  **C6 passes.**
+- **F8**: an alignment STOPped 74.4 s in: "The bench may now be out of alignment ...; the range put back:
+  high_cutoff before 5500.0, read 4000.0, ok": **a stopped AutoTune sets the range to 5500**, and Bench HighCutoff is
+  poked over DDE. A background then: refused in 0.6 s, no question ("A full alignment must run first"). A full
+  alignment (221 s, the four stages, the range unchanged) and a background: "the first background after an
+  alignment: now the reference"; diagnostics: signal 0.9845, no range warning.
+- **E3**: the setup again with "Start the session at log-in"; Windows restarted; `ferralis` logged in over RDP and
+  started nothing: the session window opened by itself, **as a full window** (labt's sessionui.main has no
+  'minimized': 2.6, note 3; fixed in 2026.12.12.50); the chat reached ftirt through it ("OMNIC is not running"); a
+  diagnostics request started OMNIC; its "Smart Accessory Change" dialog was named in the request's stage until
+  answered at the PC (Diamond), then the study ran (111 s in all). Every start of OMNIC asks it: a request from the chat
+  after OMNIC was closed waits for a person; whether OMNIC can skip it for the mounted accessory: to look at, at the PC.
 

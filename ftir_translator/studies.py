@@ -46,8 +46,10 @@ FORMAT = {
             "example": {"kind": "spectrum", "title": "PET film", "scans": 32}},
         "diagnostics": {
             "admin": "the instrument admin's only",
-            "what": "read only: OMNIC's state, the bench (gain, velocity, aperture, source, beamsplitter, detector), "
-                    "and the last clean background's interferogram: its peak against OMNIC's acceptable range",
+            "what": "read only: OMNIC's state, the bench (gain, velocity, aperture, source, beamsplitter, detector, "
+                    "range: flagged when not the profile's), a stopped alignment, and the newest background's "
+                    "interferogram (the reference's too when it differs): its peak against OMNIC's acceptable range "
+                    "at the gain it was collected at",
             "go_ahead": "no: nothing changes",
             "example": {"kind": "diagnostics"}},
         "alignment": {

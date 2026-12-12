@@ -31,7 +31,13 @@ class DDEError(RuntimeError):
         self.code = code
 
 
+_USER32 = None
+
+
 def _user32():
+    global _USER32
+    if _USER32 is not None:
+        return _USER32
     from ctypes import wintypes as w
     u = ctypes.WinDLL("user32")
     P = ctypes.c_void_p
@@ -50,6 +56,7 @@ def _user32():
     for name, (args, res) in sig.items():
         fn = getattr(u, name)
         fn.argtypes, fn.restype = args, res
+    _USER32 = u
     return u
 
 

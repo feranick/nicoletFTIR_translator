@@ -35,13 +35,17 @@ def span(x, y, final_format: str | None) -> float:
     return float(hi - lo)
 
 
-def flat_spectrum(x, y, final_format: str | None, threshold: float = 0.02) -> str | None:
-    """A warning when nothing in the spectrum rises above the threshold, else None."""
-    s = span(x, y, final_format)
+def flat_warning(s: float, threshold: float = 0.02) -> str | None:
+    """A warning when a precomputed absorbance span stays under the threshold, else None."""
     if np.isfinite(s) and s < threshold:
         return (f"the spectrum is flat (absorbance range {s:.3f} between 650 and 4000 cm-1, under {threshold:g}): "
                 "was the sample on the crystal, the pressure arm down?")
     return None
+
+
+def flat_spectrum(x, y, final_format: str | None, threshold: float = 0.02) -> str | None:
+    """A warning when nothing in the spectrum rises above the threshold, else None."""
+    return flat_warning(span(x, y, final_format), threshold)
 
 
 def background_change(x, y, x_ref, y_ref) -> float | None:

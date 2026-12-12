@@ -128,10 +128,12 @@ class Omnic:
         self.p.execute("[StopCollect]")
 
     # ------------------------------------------------------------ the admin's verbs
-    def bench(self) -> dict:
-        """{values: {key: OMNIC's text, numbers as numbers}, not_read: {key: why}}."""
+    def bench(self, keys=None) -> dict:
+        """{values: {key: OMNIC's text, numbers as numbers}, not_read: {key: why}}. Optional `keys` reads only those
+        BENCH_ITEMS entries instead of all 10 DDE items."""
+        items = BENCH_ITEMS.items() if keys is None else [(k, BENCH_ITEMS[k]) for k in keys if k in BENCH_ITEMS]
         vals, nope = {}, {}
-        for k, item in BENCH_ITEMS.items():
+        for k, item in items:
             try:
                 v = self.p.request(item)
             except DDEError as ex:

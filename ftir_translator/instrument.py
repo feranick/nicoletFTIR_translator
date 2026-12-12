@@ -99,10 +99,11 @@ class FTIR(Instrument):
         raise NotImplementedError
 
     def ensure_running(self, prof: dict, progress=None) -> dict:
-        if self.status().get("reachable"):
+        st = self.status()
+        if st.get("reachable"):
             return {"started": False}
-        if self.running():
-            return {"error": self.status().get("why")}     # running, not answering here: say why, start nothing
+        if st.get("running") if "running" in st else self.running():
+            return {"error": st.get("why")}                 # running, not answering here: say why, start nothing
         if not prof.get("omnic", {}).get("start", True):
             return {"error": "OMNIC is not running, and the profile says ftirt does not start it (omnic.start)"}
         why = self.launch(prof)
@@ -198,11 +199,11 @@ class FTIR(Instrument):
         if h["final_format"] and h["final_format"] != FORMATS[study["format"]]:
             why.append(f"format {h['final_format']} in the file, {FORMATS[study['format']]} asked")
         y = h["y"]
-        warnings = [w for w in [checks.flat_spectrum(h["x"], y, h["final_format"], study.get("flat_absorbance", 0.02))]
-                    if w]
+        sp = checks.span(h["x"], y, h["final_format"])
+        warnings = [w for w in [checks.flat_warning(sp, study.get("flat_absorbance", 0.02))] if w]
         return {"reliable": not why, **({"unreliable_because": why} if why else {}),
                 **({"warnings": warnings} if warnings else {}),
-                "absorbance_span": round(checks.span(h["x"], y, h["final_format"]), 4),
+                "absorbance_span": round(sp, 4),
                 "files": {"spa": spa_path.name, "csv": csv_path.name},
                 "file": {k: h[k] for k in ("title", "points", "x_first", "x_last", "scans", "background_scans",
                                            "resolution", "final_format", "background_time")},
@@ -226,7 +227,7 @@ class FTIR(Instrument):
         out = {"files": {"spa": path.name}}
         meta = {"title": new["title"], "time": time.time()}
         try:
-            b = o.bench().get("values", {})
+            b = o.bench(("gain", "high_cutoff", "low_cutoff")).get("values", {})
             meta.update({k: b.get(k) for k in ("gain", "high_cutoff", "low_cutoff")})
         except (OmnicError, DDEError, OSError):
             pass
@@ -283,9 +284,12 @@ class FTIR(Instrument):
                                     "not good\"). Restart OMNIC, or set Max / Min range limit on Expt Set's Bench tab")
         last, ref = config.background_last(), config.background_reference()
         src = last if last.exists() else ref
-        out["signal"] = interferogram_signal(src, _at_collection(src, vals), prof)
-        if src != ref and ref.exists() and ref.read_bytes() != src.read_bytes():
-            out["reference_signal"] = interferogram_signal(ref, _at_collection(ref, vals), prof)
+        src_raw = src.read_bytes() if src.exists() else None
+        out["signal"] = interferogram_signal(src, _at_collection(src, vals), prof, raw=src_raw)
+        if src != ref and ref.exists():
+            ref_raw = ref.read_bytes()
+            if ref_raw != src_raw:
+                out["reference_signal"] = interferogram_signal(ref, _at_collection(ref, vals), prof, raw=ref_raw)
         return out
 
     def align(self, prof: dict, stopped, progress=None) -> dict:
@@ -294,7 +298,7 @@ class FTIR(Instrument):
         NumScans back."""
         o = self.omnic()
         try:
-            b = o.bench().get("values", {})
+            b = o.bench(("high_cutoff", "low_cutoff")).get("values", {})
             rng = (b["high_cutoff"], b["low_cutoff"]) if b.get("high_cutoff") is not None and \
                 b.get("low_cutoff") is not None else None
         except (OmnicError, DDEError, OSError, KeyError):
@@ -474,7 +478,7 @@ class OmnicDDE(FTIR):
                 why = (f"OMNIC runs in Windows session {', '.join(map(str, theirs))} and ftirt in session {mine} "
                        "(over SSH?): DDE does not cross sessions; ftirt session at the PC runs the bridge there"
                        if theirs else "OMNIC is not running: start it on the instrument PC")
-                return {"reachable": False, "simulated": False, "why": why}
+                return {"reachable": False, "simulated": False, "running": bool(theirs), "why": why}
         st = super().status()
         if st.get("reachable"):
             _remember_exe()
@@ -721,7 +725,7 @@ def bridge_verbs(inst: FTIR) -> dict:
         "export_background": (export_background, 60, 1),
         "display": (display, 30, 1),
         "delete_selected": (delete_selected, 30, 1),
-        "bench": (lambda ctx: o().bench(), 30, 0),
+        "bench": (lambda ctx: o().bench(ctx.args.get("keys")), 30, 0),
         "result_current": (lambda ctx: {"result": o().result_current()}, 15, 0),
         "set_bench": (lambda ctx: o().set_bench(ctx.args["want"]), 30, 1),
         "set_range": (lambda ctx: o().set_range(ctx.args["high"], ctx.args["low"]), 30, 1),
@@ -733,22 +737,21 @@ def bridge_verbs(inst: FTIR) -> dict:
     return {name: B.Verb(guarded(fn), allowance, tier) for name, (fn, allowance, tier) in verbs.items()}
 
 
-def interferogram_signal(path: Path, bench: dict, prof: dict) -> dict:
+def interferogram_signal(path: Path, bench: dict, prof: dict, raw: bytes | None = None) -> dict:
     """The interferogram of a background file (key 102): max, min, peak to peak and the centerburst's point, against
     OMNIC's acceptable range for the gain the bench has now (the profile's diagnostics.signal_range, given for one
     gain; another gain: the numbers only)."""
     try:
-        ifg = spa.interferogram(path)
-        head = spa.read(path)
+        title, ifg = spa.interferogram_info(path, raw=raw)
     except (OSError, ValueError) as ex:
         return {"reference": None, "why": f"no reference background to read ({type(ex).__name__}): collect a clean "
                                           "background first"}
     if ifg is None or not len(ifg):
-        return {"reference": head.get("title"), "why": "the background file has no interferogram (OMNIC's Save "
-                                                       "interferograms is off)"}
+        return {"reference": title, "why": "the background file has no interferogram (OMNIC's Save "
+                                           "interferograms is off)"}
     mx, mn = float(np.max(ifg)), float(np.min(ifg))
     age_h = (time.time() - Path(path).stat().st_mtime) / 3600.0
-    out = {"reference": head.get("title"), "age_hours": round(age_h, 2), "max": round(mx, 4), "min": round(mn, 4),
+    out = {"reference": title, "age_hours": round(age_h, 2), "max": round(mx, 4), "min": round(mn, 4),
            "peak_to_peak": round(mx - mn, 4), "centerburst_point": int(np.argmax(np.abs(ifg))), "points": len(ifg)}
     rng = prof.get("diagnostics", {}).get("signal_range") or {}
     gain = bench.get("gain")
@@ -783,7 +786,7 @@ def bridge_info(inst: FTIR) -> dict:
     st = inst.status()
     out = {k: st.get(k) for k in ("reachable", "busy", "why", "dialogs") if st.get(k) is not None}
     if not st.get("reachable"):
-        out["running"] = inst.running()
+        out["running"] = st["running"] if "running" in st else inst.running()
     return out
 
 
@@ -830,8 +833,8 @@ class BridgeOmnic:
         self._call("export_background", {"path": str(path)}, timeout_s=60)
         return Path(path)
 
-    def bench(self) -> dict:
-        return self._call("bench")
+    def bench(self, keys=None) -> dict:
+        return self._call("bench", {"keys": list(keys)} if keys is not None else {})
 
     def set_bench(self, want: dict) -> dict:
         return self._call("set_bench", {"want": want})

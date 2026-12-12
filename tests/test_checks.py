@@ -83,3 +83,25 @@ def test_spa_write_with_interferogram_has_zero_terminator(tmp_path):
     raw = p.read_bytes()
     assert raw[spa.TABLE + 16 * 4] == 0
     assert spa.read(p)["points"] == 16 and len(spa.interferogram(p)) == 8
+    title, ifg = spa.interferogram_info(p, raw=raw)
+    assert title == "bkg" and len(ifg) == 8
+
+
+def test_bench_keys_reads_only_requested_items(tmp_path):
+    from ftir_translator.omnic import Omnic, SimPort
+    seen = []
+    port = SimPort(tmp_path / "sim.json")
+    orig = port.request
+    port.request = lambda item: (seen.append(item), orig(item))[1]
+    out = Omnic(port).bench(("high_cutoff", "low_cutoff"))
+    assert seen == ["Bench HighCutoff", "Bench LowCutoff"]
+    assert set(out["values"]) == {"high_cutoff", "low_cutoff"}
+
+
+def test_api_import_is_lazy():
+    import subprocess, sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    code = "import sys; import ftir_translator.api; assert 'numpy' not in sys.modules"
+    p = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr

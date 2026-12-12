@@ -22,6 +22,9 @@ import numpy as np
 
 SIGNATURE = b"Spectral Data File"
 TABLE = 304
+_RE_RES = re.compile(r"Resolution:\s*([0-9.]+)")
+_RE_FMT = re.compile(r"Final format:\s*([^\r\n;]+)")
+_RE_BT = re.compile(r"Background collected on\s*([^;\r\n]+)")
 
 
 def _keys(b: bytes) -> dict[int, tuple[int, int]]:
@@ -57,9 +60,9 @@ def read(path) -> dict:
     if 27 in keys:
         o, s = keys[27]
         hist = b[o:o + s].decode("latin-1", "replace").replace("\x00", "").strip()
-    res = re.search(r"Resolution:\s*([0-9.]+)", hist)
-    fmt = re.search(r"Final format:\s*([^\r\n;]+)", hist)
-    bt = re.search(r"Background collected on\s*([^;\r\n]+)", hist)
+    res = _RE_RES.search(hist)
+    fmt = _RE_FMT.search(hist)
+    bt = _RE_BT.search(hist)
     return {"title": b[30:286].split(b"\x00", 1)[0].decode("latin-1"), "points": n,
             "x_first": round(x0, 4), "x_last": round(x1, 4), "scans": scans, "background_scans": bkg,
             "history": hist, "resolution": float(res.group(1)) if res else None,
@@ -68,14 +71,22 @@ def read(path) -> dict:
             "x": np.linspace(x0, x1, n), "y": y}
 
 
-def interferogram(path) -> np.ndarray | None:
-    """Key 102 as float32, or None when the file has none (Save interferograms off)."""
-    b = Path(path).read_bytes()
+def interferogram_info(path, raw: bytes | None = None) -> tuple[str, np.ndarray | None]:
+    """(title, key-102 interferogram as float64 or None) in one file read without decoding the spectrum array."""
+    b = raw if raw is not None else Path(path).read_bytes()
+    if not b.startswith(SIGNATURE):
+        raise ValueError(f"{Path(path).name} is not an OMNIC .spa file")
+    title = b[30:286].split(b"\x00", 1)[0].decode("latin-1")
     k = _keys(b).get(102)
     if not k:
-        return None
+        return title, None
     off, size = k
-    return np.frombuffer(b[off:off + size - size % 4], dtype="<f4").astype(float)
+    return title, np.frombuffer(b[off:off + size - size % 4], dtype="<f4").astype(float)
+
+
+def interferogram(path) -> np.ndarray | None:
+    """Key 102 as float32, or None when the file has none (Save interferograms off)."""
+    return interferogram_info(path)[1]
 
 
 def write(path, title: str, x_first: float, x_last: float, y, scans: int, background_scans: int,

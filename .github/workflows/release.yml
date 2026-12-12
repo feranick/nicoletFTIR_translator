@@ -143,11 +143,14 @@ jobs:
           $env:FTIRT_OUT = "$env:RUNNER_TEMP\ftirt_runs"
           $bridge = Start-Process "$dir\python\pythonw.exe" -ArgumentList "-m", "ftir_translator.cli", "session" -PassThru
           Start-Sleep -Seconds 8
-          $hb = Get-Content "$env:FTIRT_HOME\bridge\heartbeat.json" -Raw | ConvertFrom-Json
+          $hb = Get-Content "$env:FTIRT_HOME\sim_bridge\heartbeat.json" -Raw | ConvertFrom-Json
           if ($hb.kind -ne "session" -or $hb.state -eq "stopped") { $hb | ConvertTo-Json; throw "ftirt session did not start its bridge" }
-          # a second session does not start a second bridge: it sees the first (it would bring its window forward)
-          $second = Start-Process "$dir\python\python.exe" -ArgumentList "-c", "import sys; from ftir_translator import session; sys.exit(1 if session.Session().other() else 0)" -Wait -PassThru
-          if ($second.ExitCode -ne 1) { throw "a second session did not see the first" }
+          # a second session does not start a second bridge: labt's Host refuses, naming the first (2026.12.12.5: the
+          # check called ftirt's own Session, gone since 2026.12.12.51; its AttributeError exited 1 and passed)
+          # (a script file, not -c: Start-Process joins its arguments with spaces, unquoted)
+          Set-Content "$env:RUNNER_TEMP\second.py" "import sys`nfrom ftir_translator import instrument`nh = instrument.host()`nok = h.start()`nprint(h.error)`nsys.exit(0 if ok else (1 if 'session' in (h.error or '') else 2))"
+          $second = Start-Process "$dir\python\python.exe" -ArgumentList "$env:RUNNER_TEMP\second.py" -Wait -PassThru
+          if ($second.ExitCode -ne 1) { throw "a second session did not see the first ($($second.ExitCode))" }
           # a bridge in a console refuses while the session serves (exit 1)
           $console = Start-Process "$dir\python\python.exe" -ArgumentList "-m", "ftir_translator.cli", "bridge" -Wait -PassThru
           if ($console.ExitCode -ne 1) { throw "a console bridge did not see the session" }
@@ -179,7 +182,7 @@ jobs:
           if ($p2.ExitCode -ne 0 -and $p2.ExitCode -ne 2) { throw "the update over a running bridge failed ($($p2.ExitCode))" }
           $bridge.Refresh()
           if (-not $bridge.HasExited) { throw "the installer did not end the session" }
-          $hb = Get-Content "$env:FTIRT_HOME\bridge\heartbeat.json" -Raw | ConvertFrom-Json
+          $hb = Get-Content "$env:FTIRT_HOME\sim_bridge\heartbeat.json" -Raw | ConvertFrom-Json
           if ($hb.state -ne "stopped") { $hb | ConvertTo-Json; throw "the bridge did not stop by itself (state $($hb.state))" }
           if (Test-Path "$dir\ftirt-installing") { throw "ftirt-installing left behind" }
           & "$dir\bin\ftirt.cmd" --version

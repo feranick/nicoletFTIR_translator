@@ -273,3 +273,17 @@ def test_backgrounds_read_by_the_check_leave_omnics_window(chat_answers):
     answer_each(r["request"], ["yes", "yes", "yes"])
     assert until(ended(r["request"]))["state"] == "finished"
     assert instrument.Simulated().omnic().p._state()["window"] == ["kept"]
+
+
+def test_every_study_a_stop_kept_from_starting_has_a_result(chat_answers):
+    """labt 2026.12.10.22: STOP right after a request started left its studies with no result at all (the template's
+    flaky test); each now says why it did not run."""
+    r = api.run_studies({"b1": {"kind": "background"}, "b2": {"kind": "background"}, "s": {"kind": "spectrum"}},
+                        wait_s=0, inline=True)
+    q = until(asked(r["request"]))
+    api.cancel(r["request"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "stopped" and set(st["results"]) == {"b1", "b2", "s"}, st
+    assert st["results"]["b2"] == {"complete": False, "skipped": "STOP before it started"}
+    assert st["results"]["s"]["skipped"] == "STOP before it started"
+    assert q

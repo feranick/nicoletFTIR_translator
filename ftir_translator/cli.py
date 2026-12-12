@@ -9,9 +9,11 @@
   ftirt cancel ID                          STOP
   ftirt jobs                               recent requests, who holds the instrument
   ftirt profile show | set KEY VALUE       the machine profile (a person's: limits, the go-ahead)
-  ftirt bridge [start|at-logon|remove]     the bridge to OMNIC (labt), in OMNIC's desktop session: serve it here;
-                                           start it there now (from SSH too); at each log-in; remove its task
-  ftirt session                            the facility session window (pairing, the request, STOP)
+  ftirt session [--minimized]              the bridge to OMNIC in a window, in OMNIC's desktop session (the
+                                           request, STOP, End session); a facility PC: labt's session window
+                                           (pairing, the go-ahead), which hosts the same bridge
+  ftirt bridge [start|at-logon|remove]     the bridge in this console (tests, diagnosis); start ftirt session in
+                                           this account's desktop now (from SSH too); at each log-in; remove
   ftirt admin [--ssh USER@PC]              the facility's admin page (labt), in this computer's browser
   ftirt admin init [--from DIR]            make the facility folder (an Administrator, once)
   ftirt admin-feed                         (internal) what `ftirt admin --ssh` reads over SSH
@@ -50,8 +52,10 @@ BRIDGE_TASK = "ftirt bridge"
 
 
 def cmd_bridge(a):
-    """The bridge (labt): `serve` here (OMNIC's desktop session); `start` it there as a scheduled task with an
-    Interactive log-on (from SSH too, the account logged on at the PC); `at-logon` too at each log-in; `remove`."""
+    """The bridge (labt): `serve` it in this console (tests, diagnosis); `start` ftirt session (the bridge in its
+    window, minimized) in this account's desktop session as a scheduled task with an Interactive log-on, from SSH too
+    (the account logged on at the PC); `at-logon` the same at each log-in; `remove` the task. The window is how the
+    bridge runs (Nicola, 2026-12-11: within the session, as dsxt's)."""
     from lab_translator import bridge as B
     from lab_translator import winsetup as W
     from lab_translator.lock import InstrumentLock
@@ -60,13 +64,13 @@ def cmd_bridge(a):
     if a.action == "serve":
         b = instrument.make_bridge()
         return B.main_serve(b, lifecycle=LIFE, holding=lambda: InstrumentLock(config.lock_path()).holder(),
-                            start_hint="Started at log-in or with `ftirt bridge start`.")
+                            start_hint="Normally ftirt session runs it in its window (Start > ftirt > ftirt session).")
     if a.action == "remove":
         return _out({"ok": W.remove_task(BRIDGE_TASK)})
     exe = Path(sys.executable)
     quiet = exe.with_name("pythonw.exe")                    # no console window on the desktop
     cmd = quiet if quiet.exists() else exe
-    args = "-m ftir_translator.cli bridge"
+    args = "-m ftir_translator.cli session --minimized"
     config.home().mkdir(parents=True, exist_ok=True)
     if a.action == "start":
         ok = W.start_in_desktop(BRIDGE_TASK, cmd, args, workdir=config.home())
@@ -94,8 +98,10 @@ def cmd_admin_feed(a):
 
 
 def cmd_session(a):
-    from . import facility_session
-    return facility_session.main()
+    """The bridge in a window at the PC (session.py, as dsxt's); on a facility PC labt's session window, which hosts
+    the same bridge."""
+    from . import session
+    return session.main(minimized=a.minimized, close_after=a.close_after)
 
 
 def cmd_profile(a):
@@ -149,7 +155,9 @@ def main(argv=None) -> int:
     p.add_argument("value", nargs="?")
     p = sub.add_parser("bridge")
     p.add_argument("action", nargs="?", default="serve", choices=["serve", "start", "at-logon", "remove"])
-    sub.add_parser("session")
+    p = sub.add_parser("session", help="the bridge in a window at the PC (a facility PC: labt's session window)")
+    p.add_argument("--minimized", action="store_true", help="start minimized (the log-in shortcut)")
+    p.add_argument("--close-after", type=float, help="end the session after this many seconds (tests)")
     p = sub.add_parser("connect", help="the Claude app's entry for another computer: ftirt-mcp over SSH")
     p.add_argument("--user", help="the account to log in with over SSH (default this one)")
     p.add_argument("--host", help="this PC's name as the other computer reaches it (default its own name)")

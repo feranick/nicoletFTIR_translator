@@ -499,13 +499,14 @@ with its own Python (python.org's embeddable 3.14), every package as Windows whe
 pywin32 for mcp), Tk copied from a full Python of the same version (labt's session window). `ftirt` and `ftirt-mcp`
 on the machine's PATH; the Start menu for every account: ftirt bridge, ftirt session, ftirt PowerShell, the guides,
 Connect from another computer; the admin page and Uninstall for administrators only. Sections, my choices marked:
-- **the bridge at every log-in, on by default** (dsxt's session at log-in is off): OMNIC's DDE answers only in its
-  desktop session, and without the bridge nothing reaches it over SSH or from a session; a Startup shortcut for every
-  account (`pythonw -m ftir_translator.cli bridge`), a second bridge ending by itself while one serves;
+- ~~the bridge at every log-in, on by default~~ (.43-.44; **replaced in .46**: Nicola, 19:03, "rather than running
+  the bridge separately (and worse, asking in the installer) ... it should run within the session as in dsxt": the
+  bridge now runs in `ftirt session`'s window, single mode too, and the installer offers "Start the session at log-in",
+  off by default, as dsxt's; see 2.5);
 - the firewall rule for 8913 (on, as dsxt's);
 - **"Make this a facility PC (ftirt admin init)", off by default**: an admin's choice, once; kept when the folder
   exists;
-- the last page offers to start the bridge now.
+- the last page shows connect.txt and the guide, as dsxt's (.43-.44 offered to start the bridge).
 Before replacing files it ends ftirt's processes (`ftirt-end.ps1`: `python\ftirt-exit` first, which the bridge,
 the MCP server and a runner watch through labt's Lifecycle; a running request gets STOP and 60 s to put OMNIC back;
 then the installation's own Pythons), and an ftirt started meanwhile ends at once (`ftirt-installing`, checked on
@@ -523,6 +524,47 @@ after a running request has put OMNIC back (labt's `end_when_free`). After `ftir
 instrument); a bridge started before must be restarted. One limit seen in the design, not yet at the PC: two
 accounts logged in at once (fast user switching), the first one's bridge serves, in its own desktop and its own
 OMNIC; the session window shows whose bridge serves ("another (pid ...)").
+
+### 2.5 The bridge in the session window (2026.12.11.46), and two notes for labt
+
+**Decided (Nicola, 2026-12-11 19:03):** the bridge runs within the session, as in dsxt, not as a process of its own
+(.43-.44 ran it windowless at log-in, a choice in the installer). `ftirt session` (session.py, from dsxt's) is the
+bridge in a window in single mode: the bridge, OMNIC (reachable, busy, a dialog), the request with its go-ahead
+question and STOP, the last steps, End session (a running request is stopped and puts OMNIC back first), Always on
+top; one at a time (a second brings the first forward). On a facility PC `ftirt session` is labt's session window,
+which hosts the same bridge (2.4). `ftirt bridge start` (SSH) now opens the session window, minimized, in the
+account's desktop; `ftirt bridge` in a console stays for tests. The installer: no bridge shortcut; "Start the session
+at log-in", off by default (as dsxt's); an update removes .43-.44's bridge shortcuts. Logging off ends the session and
+its bridge, as it ends OMNIC (both live in the desktop session; DDE does not cross it): disconnect or lock instead.
+
+**For labt (the template and GUIDE.md):**
+1. **The bridge belongs in the session window, not beside it.** labt 2026.12.10.21's desktop-session bridge is
+   started by `<tool> bridge start` / `at-logon` (scheduled tasks), and the template's GUIDE leaves where it runs to
+   the translator; ftirt first ran it windowless at log-in, a choice in its installer, which Nicola rejected: a
+   person at the PC should see the bridge, the request and STOP in one window, and End session ends both. dsxt's
+   session.py (and now ftirt's) is the pattern: the bridge served in a thread of the session window
+   (`Bridge.serve_in_background`, `kind="session"`), labt's facility session window hosting it the same way
+   (`sessionui.main(..., close_extra=...)` to stop it with the session, `end_when_free` so a running request puts the
+   instrument back first), `bridge start` over SSH opening that window rather than a bare bridge. Worth a generic
+   session window in labt (the rows a translator fills: its instrument's line; the bridge's, the request's, STOP,
+   End, Always on top are the same in every translator) and a section in GUIDE.md and the template.
+2. **Build the infrastructure first, not last.** In ftirt the installer, the session window, the chat over SSH
+   (`connect`), the facility pieces and the release workflow came after phases 1-4 were run by hand (PowerShell
+   probes, a pip install, commands typed at the PC). Building them as soon as the template is generated was possible
+   (dsxt's and phnt's are near drop-in: an afternoon here, most of it renaming) and would have been highly convenient:
+   every test after that runs from a chat on the Mac or over RDP, an update is one setup that ends what runs and puts
+   the instrument back, the session window shows the bridge and STOP at the PC, and the Windows CI found two
+   platform bugs before the PC did. The template's step order (NEW_TRANSLATOR.md: installer and facility at step 9,
+   after the phases) should put the installer, the session window and the SSH entry right after step 5, on the
+   simulator, and run the phases through them.
+
+**What labt did with them (2026-12-11 evening):** note 2 is in labt 2026.12.10.22 (the template ships the installer
+and the bridge; NEW_TRANSLATOR.md step 6 the installer, step 7 the bridge), with the setup code ftirt and instront
+had in common moved into labt's `winsetup`. 2026.12.10.22's template still ran the bridge on its own (a Start menu
+entry, a log-in section); note 1 is labt's 2026.12.10.23, in progress (`bridge.Host`, the generic single-mode
+session window `sessionui.single_main`). **ftirt, .46:** labt 2026.12.10.22 pinned; its `winsetup` helpers replace
+ftirt's own copies; the runner's fix (every study a STOP kept from starting has a result). **Next, when labt .23 is
+tagged:** ftirt's session.py gives way to `bridge.Host` and `sessionui.single_main` (ftirt keeps its OMNIC row).
 
 ## 3. Phases at the instrument
 
@@ -704,3 +746,9 @@ the two states may differ), so `dde_check.ps1 -Exec "[Add]"` sent nothing (its i
 the state ftirt leaves: `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, then `-Items "MenuStatus Add;MenuStatus
 CollectSample"`, then `-Exec "[Add]"` and Window's list: the partial in Window1, the Collect Sample window closed,
 then a collection after it as a new spectrum. If so, ftirt's STOP becomes `[StopCollect]` then `[Add]`, and C6 again.
+
+**The installer at the PC, 2026-12-11 18:55-18:59** (2026.12.11.44, its release's `ftirt-setup`; the pip install
+removed first: `ftirt bridge remove`, `pip uninstall ftir-translator`): installed with the Claude app closed: all
+good (E0). Installed again with the Claude app running and connected: the setup ended the connections (ftirt-mcp
+over SSH) and installed correctly (E2), as dsxt's and phnt's installers do. Next: E3 (a reboot: the bridge at
+log-in), E4 (`ftirt admin init`), and phase 6 over RDP.

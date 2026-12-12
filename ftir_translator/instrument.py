@@ -520,8 +520,8 @@ def _omnic_exe(prof: dict) -> Path | None:
     return next((Path(c) for c in cands if c and Path(c).is_file()), None)
 
 
-START_HINT = ("start it in OMNIC's desktop session: `ftirt bridge start` (from SSH too, while the account is logged "
-              "on at the PC), or `ftirt bridge` in a window on that desktop")
+START_HINT = ("start ftirt session in OMNIC's desktop session (Start > ftirt > ftirt session at the PC; from SSH: "
+              "`ftirt bridge start`, while the account is logged on at the PC)")
 
 
 def bridge_verbs(inst: FTIR) -> dict:
@@ -621,12 +621,13 @@ def interferogram_signal(path: Path, bench: dict, prof: dict) -> dict:
     return out
 
 
-def make_bridge():
-    """The bridge `ftirt bridge` serves and `ftirt session` hosts (labt's Bridge over OMNIC's DDE, or the simulator)."""
+def make_bridge(kind: str = "console"):
+    """The bridge `ftirt session` hosts in its window (kind session) and `ftirt bridge` serves in a console (labt's
+    Bridge over OMNIC's DDE, or the simulator)."""
     from . import __version__
     inst = Simulated() if config.simulated() else OmnicDDE()
     return B.Bridge("ftirt", bridge_verbs(inst), config.bridge_dir(), version=__version__,
-                    info=lambda: bridge_info(inst), mode="sim" if config.simulated() else "dde")
+                    info=lambda: bridge_info(inst), mode="sim" if config.simulated() else "dde", kind=kind)
 
 
 def bridge_info(inst: FTIR) -> dict:

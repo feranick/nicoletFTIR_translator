@@ -8,15 +8,15 @@ account's limits, usage, sessions paired from the user's own computer, the admin
 The FTIR is a Thermo Nicolet iS5 run by OMNIC 9.13 with an iD7 ATR (diamond). ftirt drives OMNIC through OMNIC's own
 DDE interface (no macros): it collects backgrounds and sample spectra, each after a person's go-ahead, and reports
 what OMNIC's exported `.spa` says was collected, with two checks (a flat spectrum: nothing on the crystal?; a
-background against the last clean one: something on it?). A small bridge in OMNIC's desktop session lets ftirt
-reach OMNIC from SSH and from facility sessions. For the instrument's admin: `diagnostics` (the bench, the
+background against the last clean one: something on it?). A small bridge in OMNIC's desktop session, in the
+window of `ftirt session`, lets ftirt reach OMNIC from SSH and from facility users' chats. For the instrument's admin: `diagnostics` (the bench, the
 interferogram's signal), `alignment` (OMNIC's AutoTune) and `bench` (gain, velocity). Not yet: laser verification.
 
 ## Install
 
 On the instrument PC: the release's `ftirt-setup-<version>.exe` ([INSTALL.md](INSTALL.md)): for every account, its
-own Python, `ftirt` and `ftirt-mcp` on the PATH, the bridge at log-in, the Start menu; from another computer the
-Claude app starts `ftirt-mcp` over SSH (`connect.txt`).
+own Python, `ftirt` and `ftirt-mcp` on the PATH, the Start menu; **ftirt session** runs the bridge in a window where
+OMNIC runs; from another computer the Claude app starts `ftirt-mcp` over SSH (`connect.txt`).
 
 ## Install (development)
 
@@ -31,6 +31,7 @@ pytest -q tests                     # on the simulated instrument
 | | |
 |---|---|
 | a chat on the instrument PC or over SSH | `ftirt-mcp` (stdio) |
+| the bridge, at the PC | `ftirt session` (a window; on a facility PC labt's, where a user's chat pairs) |
 | a facility user's chat | `ftirt session` at the PC, then labt-client pairs (labt's USER_GUIDE) |
 | the command line | `ftirt --help` |
 | the simulator | `FTIRT_MODE=sim` |

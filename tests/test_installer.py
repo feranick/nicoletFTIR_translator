@@ -25,7 +25,7 @@ def test_install_writes_the_entry_with_ftirt_mcp_on_the_path(tmp_path, monkeypat
     assert code in (0, 2)                                    # 2: a warning (no Tk, no OMNIC here)
     assert added == [(tmp_path / "bin", True)]               # every account's PATH
     text = (tmp_path / "connect.txt").read_text()
-    assert '"ftirt-mcp"' in text and "Start > ftirt > ftirt bridge" in text
+    assert '"ftirt-mcp"' in text and "Start > ftirt > ftirt session" in text
     assert "the MCP server loads" in (tmp_path / "install.log").read_text()
 
 

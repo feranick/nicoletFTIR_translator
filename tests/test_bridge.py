@@ -92,3 +92,32 @@ def test_a_session_hosts_the_bridge_when_none_runs(env):
     assert FS.host_bridge() is None and FS._bridge_row()[1].startswith("another")
     other.stop_and_wait()
     assert FS._bridge_row() == ["the bridge", "not running"]
+
+
+def test_ftirt_session_runs_the_bridge_and_shows_it(env, chat_answers):
+    """`ftirt session` (session.py, as dsxt's): the bridge in a thread of the window's process; what the window shows
+    comes from plain functions (no display needed); a second session sees the first; End stops the bridge."""
+    from ftir_translator import session as SE
+    s = SE.Session()
+    assert s.other() is None and s.start()
+    over = instrument.OmnicBridge()
+    until(lambda: over.client.alive()[0])
+    hb = over.client.heartbeat()
+    assert hb["kind"] == "session"
+    s2 = SE.Session()
+    assert s2.other() is None            # the same process: a second process sees it (pid check), as in dsxt
+    until(lambda: (over.client.heartbeat().get("instrument") or {}).get("reachable"))
+    rows = dict(SE.lines(SE.snapshot(s.folder)))
+    assert rows["Bridge"].startswith(("idle", "answering")) and rows["OMNIC"].startswith("reachable")
+    assert rows["Request"] == "none"
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    until(lambda: api.study_status(r["request"]).get("awaiting_confirmation"))
+    rows = dict(SE.lines(SE.snapshot(s.folder)))
+    assert r["request"] in rows["Request"] and "Waiting for a go-ahead" in rows["Request"]
+    answer_each(r["request"], ["yes"])
+    until(ended(r["request"]))
+    s.ask_other_to_raise()
+    assert s.raise_asked() and not s.raise_asked()
+    s.set_on_top(False)
+    assert s.on_top() is False
+    assert s.stop_when_free() and over.client.heartbeat()["state"] == "stopped"

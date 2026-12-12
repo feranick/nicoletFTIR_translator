@@ -1,5 +1,5 @@
 # On a version tag (YYYY.MM.DD.N): the tests; the Windows installer of the FTIR PC (dist/ftirt-setup-<version>.exe),
-# built, installed silently on a clean Windows runner, tested on the simulator, updated over a running bridge,
+# built, installed silently on a clean Windows runner, tested on the simulator, updated over a running session,
 # uninstalled, and attached to the tag's release (dsxt's installer.yml is the model); and ftirt's own labt-client,
 # built from client_tools/ftirt.json by labt's reusable workflow, tested on Linux, macOS and Windows and attached to
 # the same release (labt-client-ftirt.mcpb, labt-client-ftirt-setup.exe, install-labt-client-ftirt.sh, the programs).
@@ -112,16 +112,17 @@ jobs:
             throw "no tkinter in the installed Python"
           }
           # per machine: HKLM, every account's Start menu, the admin page and the uninstaller for administrators only,
-          # the bridge at log-in (on by default), the machine PATH; the facility folder is not made unasked
+          # the session at log-in off by default, the machine PATH; the facility folder is not made unasked
           if (-not (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ftirt")) { throw "no HKLM uninstall entry" }
-          foreach ($l in @("ftirt bridge", "ftirt session", "ftirt PowerShell", "ftirt guides", "Connect from another computer (SSH)", "ftirt admin page", "Uninstall ftirt")) {
+          foreach ($l in @("ftirt session", "ftirt PowerShell", "ftirt guides", "Connect from another computer (SSH)", "ftirt admin page", "Uninstall ftirt")) {
             if (-not (Test-Path "$menu\$l.lnk")) { throw "no Start menu shortcut '$l' for every account" }
           }
           foreach ($l in @("Uninstall ftirt", "ftirt admin page")) {
             $acl = (icacls "$menu\$l.lnk") -join "`n"
             if ($acl -match "BUILTIN\\Users") { $acl; throw "'$l' is visible to Users" }
           }
-          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt bridge.lnk")) { throw "the bridge at log-in is not on" }
+          if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt session.lnk") { throw "the session at log-in is on by default" }
+          if (Test-Path "$menu\ftirt bridge.lnk") { throw "the old 'ftirt bridge' shortcut is still there" }
           if (Test-Path "$env:ProgramData\ftirt\facility.json") { throw "the facility folder was made without being asked" }
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
           if (-not ($mp -split ";" | Where-Object { $_ -ieq "$dir\bin" })) { throw "ftirt's bin is not on the machine PATH" }
@@ -134,19 +135,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "winsetup check failed" }
           & "$dir\python\python.exe" -c "import tkinter; r = tkinter.Tk(); print('tk', tkinter.TkVersion); r.destroy()"
           if ($LASTEXITCODE -ne 0) { throw "tkinter does not work in the bundled Python" }
-          # the simulator: the bridge (windowless, under pythonw as the Start menu runs it), a status, the examples,
-          # a request through the detached runner with its go-aheads answered from the command line
+          # the simulator: a session (the bridge in a window, under pythonw as the Start menu runs it), a status, the
+          # examples, a request through the detached runner with its go-aheads answered from the command line
           $env:FTIRT_MODE = "sim"
           $env:FTIRT_SIM_SPEED = "50"
           $env:FTIRT_HOME = "$env:RUNNER_TEMP\ftirt"
           $env:FTIRT_OUT = "$env:RUNNER_TEMP\ftirt_runs"
-          $bridge = Start-Process "$dir\python\pythonw.exe" -ArgumentList "-m", "ftir_translator.cli", "bridge" -PassThru
+          $bridge = Start-Process "$dir\python\pythonw.exe" -ArgumentList "-m", "ftir_translator.cli", "session" -PassThru
           Start-Sleep -Seconds 8
           $hb = Get-Content "$env:FTIRT_HOME\bridge\heartbeat.json" -Raw | ConvertFrom-Json
-          if ($hb.state -eq "stopped") { $hb | ConvertTo-Json; throw "the bridge did not start" }
-          # a second bridge does not start: it ends (exit 1), the first stays
-          $second = Start-Process "$dir\python\python.exe" -ArgumentList "-m", "ftir_translator.cli", "bridge" -Wait -PassThru
-          if ($second.ExitCode -ne 1) { throw "a second bridge did not see the first" }
+          if ($hb.kind -ne "session" -or $hb.state -eq "stopped") { $hb | ConvertTo-Json; throw "ftirt session did not start its bridge" }
+          # a second session does not start a second bridge: it sees the first (it would bring its window forward)
+          $second = Start-Process "$dir\python\python.exe" -ArgumentList "-c", "import sys; from ftir_translator import session; sys.exit(1 if session.Session().other() else 0)" -Wait -PassThru
+          if ($second.ExitCode -ne 1) { throw "a second session did not see the first" }
+          # a bridge in a console refuses while the session serves (exit 1)
+          $console = Start-Process "$dir\python\python.exe" -ArgumentList "-m", "ftir_translator.cli", "bridge" -Wait -PassThru
+          if ($console.ExitCode -ne 1) { throw "a console bridge did not see the session" }
           & "$dir\bin\ftirt.cmd" instrument | Out-File -Encoding utf8 status.json
           $s = Get-Content status.json -Raw | ConvertFrom-Json
           if (-not $s.instrument.reachable) { Get-Content status.json; throw "ftirt instrument on the simulator failed" }
@@ -169,12 +173,12 @@ jobs:
           if ($st.state -ne "finished" -or -not $st.results.film.reliable) {
             $st | ConvertTo-Json -Depth 8; throw "the request on the simulator did not finish reliably"
           }
-          # an update over a running bridge: the installer asks it to end (ftirt-exit), its heartbeat says stopped
+          # an update over a running session: the installer asks it to end (ftirt-exit), its heartbeat says stopped
           $p2 = Start-Process $exe.FullName -ArgumentList "/S" -Wait -PassThru
           if (Test-Path "$dir\install.log") { Get-Content "$dir\install.log" -Tail 5 }
           if ($p2.ExitCode -ne 0 -and $p2.ExitCode -ne 2) { throw "the update over a running bridge failed ($($p2.ExitCode))" }
           $bridge.Refresh()
-          if (-not $bridge.HasExited) { throw "the installer did not end the bridge" }
+          if (-not $bridge.HasExited) { throw "the installer did not end the session" }
           $hb = Get-Content "$env:FTIRT_HOME\bridge\heartbeat.json" -Raw | ConvertFrom-Json
           if ($hb.state -ne "stopped") { $hb | ConvertTo-Json; throw "the bridge did not stop by itself (state $($hb.state))" }
           if (Test-Path "$dir\ftirt-installing") { throw "ftirt-installing left behind" }
@@ -189,7 +193,7 @@ jobs:
           $bad = @()
           if (Test-Path "$dir\python") { $bad += "program files left" }
           if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ftirt") { $bad += "Start menu left" }
-          if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt bridge.lnk") { $bad += "the bridge at log-in left" }
+          if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt session.lnk") { $bad += "the session at log-in left" }
           if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ftirt") { $bad += "HKLM uninstall entry left" }
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
           if ($mp -split ";" | Where-Object { $_ -ieq "$dir\bin" }) { $bad += "machine PATH entry left" }
@@ -220,7 +224,7 @@ jobs:
 
   client:
     needs: tests
-    uses: feranick/lab_translator/.github/workflows/client.yml@2026.12.10.21
+    uses: feranick/lab_translator/.github/workflows/client.yml@2026.12.10.22
     permissions:
       contents: write
     with:

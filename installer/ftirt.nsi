@@ -3,10 +3,10 @@
 ; STAGE holds python\ (the embeddable Python with every package in Lib\site-packages, and tkinter), bin\ (launchers),
 ; docs\, examples\. Per machine, as dsxt's (installer/dsxt.nsi in olympusDSX10_translator is the model): an
 ; administrator installs it in C:\Program Files\ftirt for every account; ftirt and ftirt-mcp on the machine's PATH
-; (every account, SSH logins); the Start menu for every account (ftirt bridge: the desktop-session bridge OMNIC's DDE
-; needs; ftirt session: labt's session window on a facility PC; ftirt PowerShell; the guides; the admin page and
-; Uninstall for administrators only); the bridge at every log-in (on by default: without it nothing reaches OMNIC
-; over SSH). Each account keeps its own profile and results (~\ftirt, ~\ftirt_runs). Python does the rest
+; (every account, SSH logins); the Start menu for every account (ftirt session: the bridge OMNIC's DDE needs, in a
+; window, as dsxt's session, and on a facility PC labt's session window hosting it; ftirt PowerShell; the guides; the
+; admin page and Uninstall for administrators only); optionally the session at log-in (off by default, as dsxt's).
+; Each account keeps its own profile and results (~\ftirt, ~\ftirt_runs). Python does the rest
 ; (ftir_translator.winsetup): checks, precompiling, PATH, connect.txt. The Claude app runs on another computer and
 ; starts ftirt-mcp here over SSH. The session's port (8913, TCP) is opened for users' chats (an optional section), and
 ; the facility folder (C:\ProgramData\ftirt, made by `ftirt admin init`, an optional section) is kept on uninstall.
@@ -62,13 +62,13 @@ VIAddVersionKey "LegalCopyright" "MIT license"
 !define MUI_WELCOMEPAGE_TITLE "${APPNAME} ${VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "This installs ftirt for every account on this PC: LLM apps collect backgrounds and spectra on the Thermo Nicolet iS5 through OMNIC's DDE interface, each after a person's go-ahead, with what OMNIC wrote read back and checked.$\r$\n$\r$\nIt goes to C:\Program Files\ftirt, with its own Python and every package. Each account keeps its own profile and results. OMNIC can stay open.$\r$\n$\r$\nftirt's running processes are ended for the update (a running request is stopped cleanly first, and OMNIC's settings put back)."
 !define MUI_FINISHPAGE_TITLE "ftirt is installed"
-!define MUI_FINISHPAGE_TEXT "Next steps:$\r$\n$\r$\n1. The bridge runs in the account where OMNIC runs: at each log-in (if ticked), now (below), or from Start > ftirt > ftirt bridge.$\r$\n2. The Claude app on another computer: connect.txt has its entry (ftirt-mcp over SSH).$\r$\n3. A first look: Start > ftirt > ftirt PowerShell, then ftirt instrument."
+!define MUI_FINISHPAGE_TEXT "Next steps:$\r$\n$\r$\n1. Start > ftirt > ftirt session, in the account where OMNIC runs (or tick 'the session at log-in'): its window runs the bridge.$\r$\n2. The Claude app on another computer: connect.txt has its entry (ftirt-mcp over SSH).$\r$\n3. A first look: Start > ftirt > ftirt PowerShell, then ftirt instrument."
 !define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_TEXT "Start the bridge now (this account)"
-!define MUI_FINISHPAGE_RUN_FUNCTION StartBridge
+!define MUI_FINISHPAGE_RUN_TEXT "Show how to connect from another computer"
+!define MUI_FINISHPAGE_RUN_FUNCTION OpenConnect
 !define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Show how to connect from another computer"
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenConnect
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Show the installation guide"
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenGuide
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 
 !define MUI_CUSTOMFUNCTION_ABORT FtirtAbort
@@ -97,12 +97,8 @@ Function OpenConnect
   ${EndIf}
 FunctionEnd
 
-; The bridge now, in this desktop (where OMNIC runs): windowless; it ends by itself if another already serves.
-Function StartBridge
-  ${If} ${FileExists} "$INSTDIR\python\pythonw.exe"
-    SetOutPath "$PROFILE"
-    Exec '"$INSTDIR\python\pythonw.exe" -m ftir_translator.cli bridge'
-  ${EndIf}
+Function OpenGuide
+  !insertmacro OpenWithExplorer "$INSTDIR\docs\INSTALL.html"
 FunctionEnd
 
 ; Shortcuts only administrators see: their permissions without Users (well-known SIDs: any Windows language)
@@ -264,8 +260,7 @@ SectionEnd
 
 Section "Start menu for every account" SecMenu
   CreateDirectory "$SMPROGRAMS\ftirt"
-  CreateShortcut "$SMPROGRAMS\ftirt\ftirt bridge.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli bridge" \
-    "$INSTDIR\python\pythonw.exe" 0
+  Delete "$SMPROGRAMS\ftirt\ftirt bridge.lnk"            ; 2026.12.11.43-.44: the bridge without a window
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt session.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli session" \
     "$INSTDIR\python\pythonw.exe" 0
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt PowerShell.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
@@ -278,12 +273,16 @@ Section "Start menu for every account" SecMenu
   !insertmacro AdminsOnly "$SMPROGRAMS\ftirt\Uninstall ftirt.lnk"
 SectionEnd
 
-; On by default (dsxt's session at log-in is off): OMNIC's DDE answers only in its own desktop session, and the bridge
-; is what lets ftirt-mcp over SSH and every chat reach it. It starts at every log-in of every account, windowless, in
-; that account's desktop; a second one (another account's, on a facility PC) ends by itself while the first serves.
-Section "Start the bridge at log-in (every account)" SecLogin
-  CreateShortcut "$SMSTARTUP\ftirt bridge.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli bridge" \
+; Unticked by default (as dsxt's): the session then starts at every log-in of every account, minimized, in that
+; account's desktop session (where OMNIC runs); its window runs the bridge. 2026.12.11.43-.44 had a windowless bridge
+; at log-in instead: its shortcut is removed.
+Section /o "Start the session at log-in (every account)" SecLogin
+  CreateShortcut "$SMSTARTUP\ftirt session.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli session --minimized" \
     "$INSTDIR\python\pythonw.exe" 0 SW_SHOWMINIMIZED
+SectionEnd
+
+Section "-old shortcuts" SecOld
+  Delete "$SMSTARTUP\ftirt bridge.lnk"
 SectionEnd
 
 ; The facility session (labt): users' chats reach the session's HTTPS port from their own computers.
@@ -330,10 +329,10 @@ Section /o "Make this a facility PC (ftirt admin init)" SecFacility
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The ftirt commands, the bridge (OMNIC's DDE from any session), the session window and admin page of a facility PC (labt), the MCP server, a private Python with every package (numpy, mcp, labt, Tk), the guides and examples."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The ftirt commands, the session (the bridge in a window; on a facility PC, labt's session for users' chats), the admin page, the MCP server, a private Python with every package (numpy, mcp, labt, Tk), the guides and examples."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "ftirt and ftirt-mcp for every account, also over SSH (the Claude app's entry is then simply ftirt-mcp)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt bridge, ftirt session, ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecLogin} "The bridge starts windowless at every log-in, in the desktop where OMNIC runs: chats over SSH reach OMNIC through it. Off: start it from the Start menu when needed."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecLogin} "ftirt session starts minimized at every log-in, in the desktop where OMNIC runs. Off: start it from the Start menu when needed."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "A facility PC: the firewall lets users' chats reach ftirt session on TCP 8913 (domain and private networks). Off: no one else can pair."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFacility} "Once, by an administrator: ftirt admin init makes C:\ProgramData\ftirt (policy, usage, the session's certificate) from this account's profile. Kept as it is if it exists."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
@@ -364,6 +363,7 @@ Section "Uninstall"
   ${EndIf}
   RMDir /r "$SMPROGRAMS\ftirt"
   Delete "$SMSTARTUP\ftirt bridge.lnk"
+  Delete "$SMSTARTUP\ftirt session.lnk"
   RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\bin"
   RMDir /r "$INSTDIR\docs"

@@ -21,7 +21,7 @@ HOSTED: dict = {}               # the bridge this window hosts, if it hosts one
 
 def host_bridge():
     """Serve the bridge in this process when no other serves its folder; returns it (None: another serves)."""
-    b = instrument.make_bridge()
+    b = instrument.make_bridge(kind="session")
     if b.other_bridge():
         return None
     b.serve_in_background()

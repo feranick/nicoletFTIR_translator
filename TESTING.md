@@ -61,15 +61,20 @@ D7 **passed** 17:41-17:48 (.39, `20261211_174138_920_b9e4`); A4 passed at 17:41 
 "Remote" says whether the test can be run over Remote Desktop with nobody at the instrument (no sample to place):
 OMNIC runs in the desktop session RDP shows.
 
+E0 and E2 **passed** 2026-12-11 18:55-18:59 (2026.12.11.44, over RDP): installed with the Claude app closed, all
+good; installed again with the Claude app running and connected (its ftirt-mcp over SSH): the setup ended the
+connections and installed correctly, as dsxt's and phnt's do.
+
 | Test | Steps | Expected | Remote |
 |---|---|---|---|
-| E0 | The release's `ftirt-setup-<version>.exe` on the PC, after INSTALL.md's "From a pip install to the installer" (`ftirt bridge remove`, the Claude app quit, `pip uninstall ftir-translator`); defaults kept | installed with warnings at most (`install.log`: "the MCP server loads", "tkinter ... can open", OMNIC's path); the Start menu; `ftirt bridge.lnk` in Startup; the last page starts the bridge; `ftirt instrument` reachable in ftirt PowerShell | yes |
+| E0 | The release's `ftirt-setup-<version>.exe` on the PC, after INSTALL.md's "From a pip install to the installer" (`ftirt bridge remove`, the Claude app quit, `pip uninstall ftir-translator`); defaults kept | installed with warnings at most (`install.log`: "the MCP server loads", "tkinter ... can open", OMNIC's path); the Start menu; `ftirt instrument` reachable in ftirt PowerShell | yes |
+| E0b | (.46) The update over .44: Start > ftirt > ftirt session | no `ftirt bridge` shortcut left (Start menu, Startup); the window: Bridge idle, OMNIC reachable, Request none; a request from the chat shows in it with its go-ahead question, STOP stops it; End session (with no request) closes it and `ftirt instrument` says the bridge is not running; a second ftirt session brings the first forward | yes |
 | E1 | From the Mac: `ssh -T -x -o BatchMode=yes <user>@<pc>.mit.edu ftirt instrument`; the Claude app's entry changed to `connect.txt`'s (`ftirt-mcp`); "what is the FTIR set to?" in a new chat | the instrument's JSON, no password; the tools answer as in D4 | yes |
 | E2 | Run the setup again over a running bridge and a chat's ftirt-mcp | both end (the heartbeat says stopped), the update installs, the bridge starts again from the last page | yes |
-| E3 | Reboot the PC, log in (RDP) | the bridge runs (Startup) before anyone starts it: `ftirt instrument` from the Mac answers | yes |
-| E4 | `ftirt admin init` (elevated, or the installer's facility section); then restart the bridge (ftirt bridge from the Start menu, after ending the old one) | `C:\ProgramData\ftirt` with the policy (this account an admin), the certificate, `live\background_reference.spa`; `ftirt instrument` reachable through `live\bridge` | yes |
+| E3 | The setup again with "Start the session at log-in" ticked; reboot the PC, log in (RDP) | ftirt session is running, minimized, before anyone starts it: `ftirt instrument` from the Mac answers. Without it: `ftirt bridge start` from the Mac (SSH) opens it | yes |
+| E4 | `ftirt admin init` (elevated, or the installer's facility section); then End session and start ftirt session again (now labt's window) | `C:\ProgramData\ftirt` with the policy (this account an admin), the certificate, `live\background_reference.spa`; `ftirt instrument` reachable through `live\bridge` | yes |
 | E5 | The admin page (`ftirt admin --ssh <user>@<pc>` from the Mac): allow a second account, kinds background and spectrum; also list `alignment` for it | the policy saved; the second account's `study_format` shows background and spectrum only; an `alignment` study refused ("the instrument admin's only") | yes |
-| E6 | Log in at the PC as the second account (RDP), Start > ftirt > ftirt session; pair a chat on the Mac with the window's line (labt-client) | paired; the window shows "the bridge: in this window" when none ran (or "another (pid)"); a background request's go-ahead answered in the window (Yes); STOP from the window during a collection | a collection: someone at the crystal, or an empty-crystal background |
+| E6 | Log in at the PC as the second account (RDP), Start > ftirt > ftirt session; pair a chat on the Mac with the window's line (labt-client) | paired; the window shows "the bridge: in this window" (or "another (pid)" while another account's session serves); a background request's go-ahead answered in the window (Yes); STOP from the window during a collection | a collection: someone at the crystal, or an empty-crystal background |
 | E7 | End session with a request running; then the first account's own SSH entry while the second's session is open | the request runs on and puts OMNIC back; the bridge hosted by the window stops after it; the admin's request refused, naming whose session it is | yes |
 
 ## Phase 6: the admin's kinds (2026.12.11.43; planning.md 2.3)

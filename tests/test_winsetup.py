@@ -1,4 +1,6 @@
-"""The MCP entry for another computer (as dsxt's connect.txt)."""
+"""The MCP entry for another computer (as dsxt's connect.txt): labt's winsetup helpers (2026.12.10.22), with ftirt's
+names and what must run at the PC first; their own cases (quoting for the SSH server's shell, the full host name)
+are labt's tests."""
 import json
 from pathlib import Path
 
@@ -20,22 +22,12 @@ def test_ftirt_connect_prints_and_writes_the_entry_and_its_check(tmp_path, monke
     out = capsys.readouterr().out
     text = (tmp_path / "connect.txt").read_text()
     assert text.strip() in out and "ftirt bridge start" in text
-    entry = json.loads(text[text.index("{"):])["mcpServers"]["ftirt"]
+    entry = json.loads(text[text.index('{\n  "mcpServers"'):])["mcpServers"]["ftirt"]
     assert entry["args"][6] == "me@pc" and entry["args"][7].endswith("-m ftir_translator.mcp_server")
     assert "ssh -T -x -o BatchMode=yes me@pc '" in text and "-m ftir_translator.cli instrument'" in text
 
 
-def test_a_path_with_spaces_is_quoted_for_the_ssh_servers_shell():
-    exe = r"C:\Program Files\Python314\python.exe"
-    assert winsetup.quote_exe(r"C:\Python314\python.exe", "powershell") == r"C:\Python314\python.exe"
-    assert winsetup.quote_exe(exe, r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe") == f'& "{exe}"'
-    assert winsetup.quote_exe(exe, "cmd") == f'"{exe}"'
-    assert winsetup.remote_command(exe, False, shell="powershell") == f'& "{exe}" -m ftir_translator.mcp_server'
-
-
-def test_the_host_is_the_pcs_full_name(monkeypatch):
-    monkeypatch.setattr(winsetup.socket, "getfqdn", lambda: "brkrspc-ftir.mit.edu")
-    assert winsetup.this_host() == "brkrspc-ftir.mit.edu"
-    monkeypatch.setattr(winsetup.socket, "getfqdn", lambda: "brkrspc-ftir")
-    monkeypatch.setattr(winsetup.socket, "gethostname", lambda: "brkrspc-ftir")
-    assert winsetup.this_host() == "brkrspc-ftir"
+def test_a_path_with_spaces_is_quoted_for_the_pcs_powershell():
+    exe = Path(r"C:\Program Files\Python314\pythonw.exe")
+    e = winsetup.connect_entry(False, exe, target="me@pc", shell="powershell")["mcpServers"]["ftirt"]
+    assert e["args"][7] == r'& "C:\Program Files\Python314\python.exe" -m ftir_translator.mcp_server'

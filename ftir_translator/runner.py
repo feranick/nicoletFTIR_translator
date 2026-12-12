@@ -100,6 +100,8 @@ def run(folder) -> dict:
         for i, name in enumerate(order):
             if stopped():
                 state = "stopped"
+                for rest in order[i:]:              # every study has a result: these were never started (labt .22)
+                    R.write_result(f, rest, {"complete": False, "skipped": "STOP before it started"})
                 break
             s = studies[name]
             if s.get("kind") in S.GO_AHEAD_KINDS:
@@ -114,6 +116,8 @@ def run(folder) -> dict:
                     R.write_result(f, name, {"complete": False, "skipped": why})
                     if go.get("answer") == "stopped" or stopped():
                         state = "stopped"
+                        for rest in order[i + 1:]:
+                            R.write_result(f, rest, {"complete": False, "skipped": "STOP before it started"})
                         break
                     continue
             R.set_state(f, stage="running", study=name, study_index=i + 1)
@@ -123,6 +127,8 @@ def run(folder) -> dict:
                 R.write_result(f, name, {"complete": True, "seconds": round(time.time() - t, 2), **res})
             except instrument.Stopped as ex:
                 R.write_result(f, name, {"complete": False, "stopped": str(ex), "seconds": round(time.time() - t, 2)})
+                for rest in order[i + 1:]:
+                    R.write_result(f, rest, {"complete": False, "skipped": "STOP before it started"})
                 state = "stopped"
                 break
             except OmnicError as ex:            # this collection failed; OMNIC said why: the request ends there

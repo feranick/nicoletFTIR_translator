@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from lab_translator import bridge as B
+from lab_translator import store
 
 from . import checks, config, spa, studies as S
 from .dde import DDEError
@@ -152,7 +153,9 @@ class FTIR(Instrument):
                 if stopped():
                     o.stop()
                     self._wait_idle(o, STOP_S)
-                    raise Stopped(f"STOP during the {what} ({time.time() - t0:.1f} s in)")
+                    closed = o.close_collect_window()
+                    raise Stopped(f"STOP during the {what} ({time.time() - t0:.1f} s in): not kept (OMNIC keeps a "
+                                  f"partial only by its own Add button); {closed}")
                 busy = o.busy()
                 el = time.time() - t0
                 if busy:
@@ -162,7 +165,9 @@ class FTIR(Instrument):
                 if el > limit:
                     o.stop()
                     self._wait_idle(o, STOP_S)
-                    raise OmnicError(f"the {what} did not end within {limit:.0f} s: stopped")
+                    closed = o.close_collect_window()
+                    raise OmnicError(f"the {what} did not end within {limit:.0f} s: stopped ({closed}). A collection "
+                                     "stalled after a stopped alignment (2026-12-11 22:15): run an alignment?")
                 time.sleep(POLL_S)
         except (DDEError, OSError) as ex:
             self.reset()
@@ -219,6 +224,20 @@ class FTIR(Instrument):
                 pass                                     # left in the window: harmless
         ref_path = config.background_reference()
         out = {"files": {"spa": path.name}}
+        meta = {"title": new["title"], "time": time.time()}
+        try:
+            b = o.bench().get("values", {})
+            meta.update({k: b.get(k) for k in ("gain", "high_cutoff", "low_cutoff")})
+        except (OmnicError, DDEError, OSError):
+            pass
+        _put_background(config.background_last(), path, meta)
+        state = bench_state()
+        if state.get("reference_due"):                 # the first background after an alignment: the throughput has
+            _put_background(ref_path, path, meta)      # changed, so no comparison with the one before (22:00)
+            set_bench_state(reference_due=False)
+            out["background_check"] = ("the first background after an alignment: now the reference (not compared "
+                                       "with the one before it: an alignment changes the throughput)")
+            return out
         try:
             ref = spa.read(ref_path)
         except (OSError, ValueError):
@@ -232,24 +251,41 @@ class FTIR(Instrument):
             out["warnings"] = [warn]
             out["background_check"] = "kept the last clean background as the reference"
         else:
-            ref_path.parent.mkdir(parents=True, exist_ok=True)
-            ref_path.write_bytes(path.read_bytes())
+            _put_background(ref_path, path, meta)
             out["background_check"] = ("clean: now the reference" if ref and change is not None else
                                        "no earlier background to compare at these settings: now the reference")
         return out
 
     # ------------------------------------------------------------ the admin's kinds (planning.md 2.0, 2.3)
     def diagnostics(self, prof: dict) -> dict:
-        """Read only: OMNIC's state, the Bench group, and the interferogram of the background check's reference (the
-        last clean background): its peak against OMNIC's acceptable range for the gain (the Bench tab, 16:57:
-        "1.0 - 9.8 (Gain:1)", Max read in Min/Max mode)."""
+        """Read only: OMNIC's state, the Bench group (its range against the profile's), the bench's state as ftirt
+        left it (a stopped alignment), and the interferogram of the newest background ftirt collected: its peak
+        against OMNIC's acceptable range for the gain it was collected at (the Bench tab, 16:57: "1.0 - 9.8
+        (Gain:1)", Max read in Min/Max mode); the reference's too when it is another background (21:57: the newest was
+        flagged, and diagnostics showed only the older reference)."""
         st = self.status()
         out = {"omnic": {k: st.get(k) for k in ("reachable", "busy", "why", "dialogs", "settings")
                          if st.get(k) is not None}}
+        state = bench_state()
+        if state.get("alignment") == "stopped":
+            out["bench_state"] = (f"the last alignment was stopped ({state.get('when')}): collections are refused "
+                                  "until a full alignment has run")
         if not st.get("reachable"):
             return out
         out["bench"] = self.omnic().bench()
-        out["signal"] = interferogram_signal(config.background_reference(), out["bench"].get("values", {}), prof)
+        vals = out["bench"].get("values", {})
+        want = (prof.get("diagnostics", {}) or {}).get("range_cm1")
+        if want and vals.get("high_cutoff") is not None and vals.get("low_cutoff") is not None and \
+                (abs(float(vals["high_cutoff"]) - want[0]) > 1e-6 or abs(float(vals["low_cutoff"]) - want[1]) > 1e-6):
+            out["range_warning"] = (f"the bench's range is {vals['high_cutoff']:g}-{vals['low_cutoff']:g} cm-1, not "
+                                    f"{want[0]:g}-{want[1]:g} (default.exp): a background and a spectrum taken at "
+                                    "different ranges only partly overlap (OMNIC: \"the background spectral range is "
+                                    "not good\"). Restart OMNIC, or set Max / Min range limit on Expt Set's Bench tab")
+        last, ref = config.background_last(), config.background_reference()
+        src = last if last.exists() else ref
+        out["signal"] = interferogram_signal(src, _at_collection(src, vals), prof)
+        if src != ref and ref.exists() and ref.read_bytes() != src.read_bytes():
+            out["reference_signal"] = interferogram_signal(ref, _at_collection(ref, vals), prof)
         return out
 
     def align(self, prof: dict, stopped, progress=None) -> dict:
@@ -257,20 +293,43 @@ class FTIR(Instrument):
         from Result Current until OMNIC is idle; the result says complete or stopped. The runner's restore puts
         NumScans back."""
         o = self.omnic()
+        try:
+            b = o.bench().get("values", {})
+            rng = (b["high_cutoff"], b["low_cutoff"]) if b.get("high_cutoff") is not None and \
+                b.get("low_cutoff") is not None else None
+        except (OmnicError, DDEError, OSError, KeyError):
+            rng = None
         a = o.apply({"scans": 1})
         if not a["scans"]["ok"]:
             raise OmnicError(f"OMNIC did not take NumScans 1 (read {a['scans']['read']!r}): nothing aligned")
         limit = float(prof.get("admin", {}).get("alignment_max_s", 600.0))
+
+        def range_back() -> dict:
+            """The range as it was before (a stopped AutoTune left 5500 where default.exp has 4000: 22:29)."""
+            if not rng:
+                return {}
+            try:
+                done = o.set_range(*rng)
+            except (OmnicError, DDEError, OSError) as ex:
+                return {"range": {"put_back": False, "error": str(ex)}}
+            changed = {k: v for k, v in done.items() if v.get("before") is None or v.get("before") != v.get("asked")}
+            return {"range": {"put_back": all(v.get("ok") for v in done.values()), **changed}} if changed else {}
+
         o.autotune()
         t0, seen, stages, last = time.time(), False, [], None
         try:
             while True:
                 el = time.time() - t0
                 if stopped():
-                    o.stop()                # whether StopCollect ends AutoTune: to see at the instrument
+                    o.stop()                # it ends AutoTune: idle within seconds (F4, 22:02)
                     self._wait_idle(o, STOP_S)
-                    raise Stopped(f"STOP during the alignment ({el:.1f} s in; OMNIC says "
-                                  f"{o.result_current()!r})")
+                    rb = range_back()
+                    set_bench_state(alignment="stopped", reference_due=False)
+                    raise Stopped(f"STOP during the alignment ({el:.1f} s in; OMNIC last said "
+                                  f"{o.result_current()!r}). The bench may now be out of alignment (a collection "
+                                  "stalled after a stopped one, 2026-12-11 22:15): collections are refused until a "
+                                  "full alignment has run"
+                                  + (f"; the range put back: {rb['range']}" if rb else ""))
                 cur = o.result_current()
                 if cur and cur != last:
                     stages.append({"s": round(el, 1), "stage": cur})
@@ -285,7 +344,10 @@ class FTIR(Instrument):
                 if el > limit:
                     o.stop()
                     self._wait_idle(o, STOP_S)
-                    raise OmnicError(f"the alignment did not end within {limit:.0f} s: stopped")
+                    range_back()
+                    set_bench_state(alignment="stopped", reference_due=False)
+                    raise OmnicError(f"the alignment did not end within {limit:.0f} s: stopped; collections are "
+                                     "refused until a full alignment has run")
                 time.sleep(POLL_S)
         except (DDEError, OSError) as ex:
             self.reset()
@@ -297,10 +359,15 @@ class FTIR(Instrument):
         if not seen:
             raise OmnicError("the alignment did not start (MenuStatus never busy within "
                              f"{START_S:.0f} s): a dialog in OMNIC?")
+        rb = range_back()
         if not done:
-            raise OmnicError(f"the alignment did not complete: OMNIC says {final!r}")
-        return {"aligned": True, "seconds": round(time.time() - t0, 1), "stages": stages,
-                "note": "the next background's interferogram (diagnostics) shows the signal after it"}
+            set_bench_state(alignment="stopped", reference_due=False)
+            raise OmnicError(f"the alignment did not complete: OMNIC says {final!r}; collections are refused until a "
+                             "full alignment has run")
+        set_bench_state(alignment="complete", reference_due=True)
+        return {"aligned": True, "seconds": round(time.time() - t0, 1), "stages": stages, **rb,
+                "note": "the next background becomes the reference, and its interferogram (diagnostics) shows the "
+                        "signal after the alignment"}
 
     def set_bench(self, want: dict) -> dict:
         """Bench Gain / Velocity, each read back. They stay (the admin's choice) until OMNIC is restarted: OMNIC
@@ -362,7 +429,7 @@ class OmnicDDE(FTIR):
         if c is None:
             from .dde import Client
             c = self._local.client = Client("OMNIC", "Spectra")
-        return Omnic(c)
+        return Omnic(c, title=_omnic_title)
 
     def reset(self) -> None:
         c = getattr(self._local, "client", None)
@@ -480,6 +547,58 @@ def _omnic_dialogs() -> list[str]:
     return sorted(set(titles))
 
 
+def _omnic_title() -> str | None:
+    """OMNIC's main window title in this session ("OMNIC - [Collect Sample]", "OMNIC - [Window1]"), or None."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+    pids = {pid for pid, _ in _omnic_processes()}
+    u = ctypes.windll.user32
+    found: list[str] = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def each(hwnd, _):
+        pid = w.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and u.IsWindowVisible(hwnd):
+            buf = ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(hwnd, buf, 256)
+            t = buf.value.strip()
+            if t.startswith("OMNIC - ") or t == "OMNIC":
+                found.append(t)
+        return True
+    u.EnumWindows(each, 0)
+    return found[0] if found else None
+
+
+def bench_state() -> dict:
+    """{alignment: stopped|complete, when, reference_due}: as ftirt last left the bench (config.bench_state)."""
+    return store.read_json(config.bench_state()) or {}
+
+
+def set_bench_state(**kw) -> dict:
+    st = {**bench_state(), **kw}
+    if "alignment" in kw:
+        st["when"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    config.bench_state().parent.mkdir(parents=True, exist_ok=True)
+    store.write_json(config.bench_state(), st)
+    return st
+
+
+def _put_background(dest: Path, src: Path, meta: dict) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(Path(src).read_bytes())
+    store.write_json(dest.with_suffix(".json"), meta)
+
+
+def _at_collection(path: Path, now: dict) -> dict:
+    """The bench when the background at `path` was collected (its .json beside it), else as it is now: the signal's
+    verdict goes by the gain the background was collected at (21:50: none at gain 2 for a gain-1 background)."""
+    meta = store.read_json(Path(path).with_suffix(".json")) or {}
+    return {**now, **{k: v for k, v in meta.items() if v is not None and k in ("gain", "high_cutoff", "low_cutoff")}}
+
+
 def _exe_record() -> Path:
     return config.home() / "omnic_exe.json"
 
@@ -585,6 +704,9 @@ def bridge_verbs(inst: FTIR) -> dict:
         o().autotune()
         return {"started": True}
 
+    def close_collect_window(ctx):
+        return {"done": o().close_collect_window()}
+
     verbs = {
         "status": (lambda ctx: inst.status(), 30, 0),
         "settings": (lambda ctx: o().settings(), 15, 0),
@@ -600,6 +722,8 @@ def bridge_verbs(inst: FTIR) -> dict:
         "bench": (lambda ctx: o().bench(), 30, 0),
         "result_current": (lambda ctx: {"result": o().result_current()}, 15, 0),
         "set_bench": (lambda ctx: o().set_bench(ctx.args["want"]), 30, 1),
+        "set_range": (lambda ctx: o().set_range(ctx.args["high"], ctx.args["low"]), 30, 1),
+        "close_collect_window": (close_collect_window, 30, 1),
         "autotune": (autotune, 30, 2),
         "start": (start, 30, 2),
         "launch": (launch, 30, 2),
@@ -626,6 +750,8 @@ def interferogram_signal(path: Path, bench: dict, prof: dict) -> dict:
            "peak_to_peak": round(mx - mn, 4), "centerburst_point": int(np.argmax(np.abs(ifg))), "points": len(ifg)}
     rng = prof.get("diagnostics", {}).get("signal_range") or {}
     gain = bench.get("gain")
+    if gain is not None:
+        out["gain"] = gain
     if rng and gain is not None and abs(float(gain) - float(rng.get("gain", 1))) < 1e-6:
         lo, hi = float(rng["min"]), float(rng["max"])
         out["acceptable"] = [lo, hi]
@@ -703,6 +829,12 @@ class BridgeOmnic:
 
     def autotune(self) -> None:
         self._call("autotune")
+
+    def set_range(self, high: float, low: float) -> dict:
+        return self._call("set_range", {"high": high, "low": low})
+
+    def close_collect_window(self) -> str:
+        return str(self._call("close_collect_window").get("done", ""))
 
     def result_current(self) -> str:
         return str(self._call("result_current").get("result", ""))

@@ -104,6 +104,16 @@ def run(folder) -> dict:
                     R.write_result(f, rest, {"complete": False, "skipped": "STOP before it started"})
                 break
             s = studies[name]
+            bs = instrument.bench_state()
+            if s.get("kind") in ("background", "spectrum") and bs.get("alignment") == "stopped":
+                why = (f"the last alignment was stopped ({bs.get('when')}): the bench may be out of alignment (a "
+                       "collection stalled after one, 2026-12-11 22:15). A full alignment must run first (the "
+                       "instrument admin's kind alignment)")
+                R.write_result(f, name, {"complete": False, "error": why})
+                for rest in order[i + 1:]:
+                    R.write_result(f, rest, {"complete": False, "skipped": "not started: the request ended before"})
+                state, error = "failed", f"{name}: {why}"
+                break
             if s.get("kind") in S.GO_AHEAD_KINDS:
                 R.set_state(f, stage="waiting for the go-ahead", study=name, study_index=i + 1)
                 go = goahead.ask(f, S.question_text(name, s, prof), wait_s=prof["operator"]["answer_wait_min"] * 60,

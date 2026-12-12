@@ -53,12 +53,12 @@ def instrument() -> dict:
     return {"ok": True, "instrument": st, "busy_with": (holder or {}).get("request")}
 
 
-def checked(studies) -> tuple[dict, list, dict]:
+def checked(studies, order=None) -> tuple[dict, list, dict]:
     """(validation, every error, the facility's view): the studies against the profile with this account's limits
     (a facility user's: the policy's, its refusals in the policy's words; single and admin: the profile's)."""
     fac = _fac()
     fr = fac.for_request(studies if isinstance(studies, dict) else {})
-    v = S.validate(studies, fr["profile"])
+    v = S.validate(studies, fr["profile"], order)
     errors = (list(fr["errors"]) + [f"{n}: {e}" for n, es in fr["study_errors"].items() for e in es]
               + [e for r in v["studies"].values() for e in r["errors"]] + v["errors"])
     if fr["mode"] == "user" and errors:
@@ -66,8 +66,8 @@ def checked(studies) -> tuple[dict, list, dict]:
     return v, errors, fr
 
 
-def validate_request(studies) -> dict:
-    v, errors, fr = checked(studies)
+def validate_request(studies, order=None) -> dict:
+    v, errors, fr = checked(studies, order)
     return {**v, "ok": not errors, "errors": errors, **({"access": fr["mode"]} if fr["mode"] != "single" else {})}
 
 
@@ -90,9 +90,10 @@ def _session_errors(fr: dict, v: dict) -> list:
     return []
 
 
-def run_studies(studies, wait_s: float = 40, by: str = "chat", inline: bool = False) -> dict:
-    """Validate, write the request folder, start its runner; return within wait_s with the progress so far."""
-    v, errors, fr = checked(studies)
+def run_studies(studies, wait_s: float = 40, by: str = "chat", inline: bool = False, order=None) -> dict:
+    """Validate, write the request folder, start its runner; return within wait_s with the progress so far. `order`:
+    the studies' names in the order they run (else the order they came in)."""
+    v, errors, fr = checked(studies, order)
     if errors:
         return {"ok": False, "started": False, "errors": errors, "validation": v}
     errors = _session_errors(fr, v)

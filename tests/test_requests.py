@@ -242,9 +242,10 @@ def test_a_dialog_not_answered_in_time_refuses_saying_which(monkeypatch):
     assert st["state"] == "refused" and "'Smart Accessory Change' was not answered" in st["error"]
 
 
-def test_after_a_stop_the_next_spectrum_is_the_one_exported(chat_answers, monkeypatch):
-    """2026-12-11 17:26-17:29: after STOP the partial stayed selected, and the next spectrum went to OMNIC's invisible
-    DDE window: Export refused. ftirt now shows it first ([Display]) and exports the new one."""
+def test_after_a_stop_the_collect_window_is_closed_and_the_next_spectrum_is_its_own(chat_answers, monkeypatch):
+    """C6 / F6 (2026-12-11 22:08-22:22): [StopCollect] leaves OMNIC's Collect Sample window open with the partial, and
+    the next collection went into it. ftirt closes it ([CloseWindow], only when it is in front); the partial is not
+    kept (DDE has no Add for it), and the next spectrum is a spectrum of its own."""
     from conftest import until
     from ftir_translator import instrument
     monkeypatch.setenv("FTIRT_SIM_SPEED", "40")          # the first spectrum lasts long enough to be stopped
@@ -255,14 +256,49 @@ def test_after_a_stop_the_next_spectrum_is_the_one_exported(chat_answers, monkey
           and api.study_status(r["request"]).get("stage") == "running")
     api.cancel(r["request"])
     st = until(ended(r["request"]))
+    why = st["results"]["s1"]["stopped"]
     assert st["state"] == "stopped" and not st["results"]["s1"]["complete"]
+    assert "not kept" in why and "closed 'OMNIC - [Collect Sample]'" in why
     port = instrument.Simulated().omnic().p
-    assert port._state()["selected"]["title"] == "first"          # the stopped partial, selected, as OMNIC does
+    assert not port._state()["collect_window"]
     monkeypatch.setenv("FTIRT_SIM_SPEED", "1000")
     r2 = api.run_studies({"s2": {"kind": "spectrum", "title": "second"}}, wait_s=0, inline=True)
     answer_each(r2["request"], ["yes"])
     res = until(ended(r2["request"]))["results"]["s2"]
     assert res["reliable"] and res["file"]["title"] == "second"
+
+
+def test_c6_as_it_was_when_the_collect_window_stays(chat_answers, monkeypatch):
+    """The simulator as OMNIC was at 17:57: with the stopped one's Collect Sample window left open, the next
+    spectrum goes into it and the export is not the new spectrum (what C6 found)."""
+    from conftest import until
+    from ftir_translator import instrument
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    until(ended(r["request"]))
+    port = instrument.Simulated().omnic().p
+    st = port._state()
+    st["collect_window"], st["selected"] = True, {"title": "old", "scans": 3, "resolution": 1.0,
+                                                  "format": "Absorbance", "time": "x"}
+    port._save(st)
+    monkeypatch.setattr(instrument.Omnic, "close_collect_window", lambda self: "not closed (the test)")
+    r = api.run_studies({"s": {"kind": "spectrum", "title": "new"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    res = until(ended(r["request"]))["results"]["s"]
+    assert not res["reliable"] and "not the new one" in " ".join(res["unreliable_because"])
+
+
+def test_order_runs_the_studies_as_given_and_is_checked(chat_answers):
+    """21:50: {F2_diag_at_gain2, F2_gain1, F2_diag_after} ran sorted by name; `order` says how they run."""
+    from conftest import until
+    v = api.validate_request({"a": {"kind": "diagnostics"}, "b": {"kind": "diagnostics"}}, ["b", "x"])
+    assert not v["ok"] and "order: missing a" in " ".join(v["errors"]) and "no study named x" in " ".join(v["errors"])
+    r = api.run_studies({"a_diag": {"kind": "diagnostics"}, "z_gain2": {"kind": "bench", "gain": 2},
+                         "b_diag": {"kind": "diagnostics"}}, order=["a_diag", "z_gain2", "b_diag"], wait_s=0,
+                        inline=True)
+    st = until(ended(r["request"]))
+    assert st["results"]["a_diag"]["bench"]["values"]["gain"] == 1.0
+    assert st["results"]["b_diag"]["bench"]["values"]["gain"] == 2.0
 
 
 def test_backgrounds_read_by_the_check_leave_omnics_window(chat_answers):

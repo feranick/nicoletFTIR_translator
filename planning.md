@@ -566,6 +566,19 @@ session window `sessionui.single_main`). **ftirt, .46:** labt 2026.12.10.22 pinn
 ftirt's own copies; the runner's fix (every study a STOP kept from starting has a result). **Next, when labt .23 is
 tagged:** ftirt's session.py gives way to `bridge.Host` and `sessionui.single_main` (ftirt keeps its OMNIC row).
 
+### 2.6 Two more notes for labt (2026-12-11 21:50, 22:30)
+
+1. **A request's order can be lost on the way from a chat.** `{F2_diag_at_gain2, F2_gain1, F2_diag_after}` reached
+   ftirt as `{F2_diag_after, F2_diag_at_gain2, F2_gain1}` and ran in that order (alphabetical); ftirt keeps the order
+   it receives, so the names were sorted between the chat and `ftirt-mcp` (the app, or the MCP transport: not
+   found). Any translator whose studies depend on one another (a background before a spectrum, a move before an
+   image) is exposed. ftirt 2026.12.11.49: `run_studies(studies, order=[...])`, checked (each name once), and
+   study_format's conventions and the MCP instructions say to give it. Worth the same in labt's template
+   (`requests.create` already stores an order) and in labt-client's `run_studies`.
+2. **A Tk panel's `view()` must never wait** (the .48 slowdown, section 3): it runs on the window's thread every
+   second; anything it shows comes from the heartbeat or a cache. Worth a line in `sessionui`'s docstring and in the
+   template's facility_session.
+
 ## 3. Phases at the instrument
 
 Each phase's tests are in [TESTING.md](TESTING.md) (as dsxt's): what to do, what to look at, what counts as passed,
@@ -766,4 +779,47 @@ not running in ftirt's session (psutil); psutil replaces `tasklist`. To check at
 session open, OMNIC closed and open. **For labt:** a translator's `view()` runs on the Tk thread every second, so it
 must never wait on the instrument or the bridge; worth saying in sessionui's docstring and the template's
 facility_session (instront's and dsxt's views to check too).
+
+**F1-F4 and F6 at the PC, 2026-12-11 21:46-22:29** (2026.12.11.48, over RDP; the ATR's cover in place of the crystal,
+which the go-ahead questions now name). Requests 20261211_214637_269_4ac2 (F1), _214648_015_b133 and _215036_758_9225
+(F2), _215101_451_eb72 and _215457_948_abe5 (F3), _220058_238_b271 (F4), _222307_058_87ee (the full alignment after
+it).
+- **F1** (diagnostics): every bench item read (gain 1, velocity 0.4747, aperture 100, IR, KBr, DTGS KBr, FrontMain,
+  ADC 24, 4000-400); the signal of the 17:44 background 0.9866 (centerburst 1525), "low"; the tab: Max 0.97,
+  "Outside acceptable range: 1.0 - 9.8 (Gain:1)". Resolution reads 1.0: right (Expt Set "1.", its list 0.8, 1, 2,
+  4, 8, 16, 32).
+- **F2** (bench): gain 2 read back and shown on the tab, Max 1.95 (the gain is real); the tab's range line kept
+  "(Gain:1)" and "Outside" (it is not refreshed: ftirt's verdict does not use it). Lists: Gain Autogain, 1, 2, 4, 8
+  (the profile's 1, 2, 4, 8; Autogain not offered: backgrounds and spectra stay comparable); **Optical velocity
+  0.4747 only** (the profile had seven from the manual: now [0.4747]). Then gain 1. Two findings: the three studies
+  ran **sorted by name** (2.6), and the diagnostics at gain 2 had **no verdict** (it compared with the current gain,
+  not the background's: now the background's, kept beside it).
+- **F3** (alignment): 217 s; Initializing 0, Maximizing laser signal 1.5, Fine interferogram alignment 66.8,
+  complete 217.2; NumScans back to 32. The background after it (21:55) **flagged "bands", 0.054** against the 17:44
+  one, and diagnostics read only the old reference: an alignment changes the throughput, so the first background
+  after one is now the reference without a comparison, and diagnostics reads the newest background (the reference's
+  too when it differs). The tab after it: Max 1.00 (from 0.97). Low with the cover in; the real baseline with the
+  crystal in, later. OMNIC's Collect Status meanwhile: "The background spectral range is not good" (below).
+- **F4** (alignment STOPped from the chat, 80 s in): ftirt stopped, put the settings back, released the instrument;
+  OMNIC idle, no alignment window, **Result Current unchanged** ("Fine interferogram alignment": OMNIC posts no
+  "stopped"). **But the bench was left out of alignment:** after it a 32-scan collection stalled at 4/32 for 3 min
+  and more (live peak 0.97: the scans were not accepted), and a spectrum against the 21:55 background sloped from
+  75 % to 105-120 %; and the bench's **range was 5500-400** (default.exp 4000-400), which a full alignment did not
+  put back; hence OMNIC's "the specified spectral range only partially overlaps the spectral range of the current
+  background" (its Spectral Range Consistent check). A full alignment (22:23-22:27, 234 s) and a background set
+  the collections right (98.7 s). **2026.12.11.49:** a stopped (or failed) alignment is recorded
+  (`live\bench_state.json`), collections are refused until a full one has run, and the range read before an
+  alignment is put back after it (Bench HighCutoff / LowCutoff poked: to verify at the PC, F8).
+- **F6** (C6's probe, `dde_check.ps1`): `[StopCollect]` 10 s in, idle within 0.7 s. **Preview on:** OMNIC returns to
+  the Collect Sample window in preview ("Start Collection", 1/1). **Preview off (as ftirt collects):** the Collect
+  Sample window stays, paused at 3/32, "Add to Window1" with **Add greyed**; MenuStatus Add Disabled, CloseWindow
+  and Display Enabled, CollectSample Enabled. **`[Add]` refused** (NOTPROCESSED, Result Error "This command cannot
+  be used with the current number of selected spectra": DDE's Add is Process > Add). **`[CloseWindow]` closed the
+  Collect Sample window** (Window1 in front again, no Window2); `[Display]` then showed nothing (the partial is
+  lost); **the next collection was a spectrum of its own** in Window1. **2026.12.11.49:** ftirt's STOP is
+  `[StopCollect]`, then `[CloseWindow]` when OMNIC's title names a Collect window (never otherwise: it closes the
+  active window); the stopped spectrum is not kept, and the result says so. To check at the PC: F7 (C6 again).
+- Also: `ftirt-mcp` had not started since 18:58: the Mac's entry still named the pip install's
+  `python.exe -m ftir_translator.mcp_server` (INSTALL.md's step 4 not done): connect.txt and the finish page now say
+  so. `operator.chat_answers` turned on (21:59): the go-ahead from the chat.
 

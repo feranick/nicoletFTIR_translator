@@ -29,13 +29,15 @@ Only these tools reach the instrument. Never use scripts, shell commands, UI aut
 yourself: they bypass ftirt's checks and the operator. If no tool does it, say so; do not look for a way.
 
 Workflow: study_format once; instrument (report its warnings, and whether OMNIC is busy); write {name: study};
-validate_studies and fix every error (each says the fix); run_studies; study_status(request, wait_s=40) until it
-ends. A spectrum needs a current background: put a background first unless the person says OMNIC has one.
+validate_studies and fix every error (each says the fix); run_studies with order (the names in the order they run:
+the names may arrive sorted); study_status(request, wait_s=40) until it ends. A spectrum needs a current background:
+put a background first unless the person says OMNIC has one.
 
 The go-ahead: every collection waits for a person, who places or removes the sample: when study_status shows
 awaiting_confirmation, show its question word for word and say where it can be answered (answer_in). Call confirm
 only with the person's own answer, never your own, and only if answer_in lists the chat. A request with several
-samples asks before each one. STOP: cancel, at once, whenever the person asks; never ask "are you sure" first.
+samples asks before each one. STOP: cancel, at once, whenever the person asks; never ask "are you sure" first. A
+stopped collection is not kept (OMNIC keeps a partial spectrum only through its own Add button).
 
 Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
 files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum, and
@@ -48,9 +50,10 @@ ask; never suggest a way around it.
 
 The admin's kinds (diagnostics, alignment, bench) appear in study_format only for the instrument's admin; a user's
 request for one is refused, whatever the policy. Run them only when the admin asks. diagnostics reads only (the bench
-and the last clean background's interferogram against OMNIC's acceptable range: report its verdict). alignment is
-OMNIC's AutoTune (about 4 minutes, after a go-ahead: nothing on the crystal); report its stages and that the next
-background shows the signal after it. bench sets gain and/or velocity, read back; say that the settings stay until
+and the newest background's interferogram against OMNIC's acceptable range: report its verdict, and any range
+warning). alignment is OMNIC's AutoTune (about 4 minutes, after a go-ahead: nothing on the crystal); report its stages
+and that the next background shows the signal after it. A STOPPED alignment may leave the bench out of alignment:
+say so; collections are then refused until a full alignment has run. bench sets gain and/or velocity, read back; say that the settings stay until
 OMNIC is restarted. Laser verification is not available through ftirt."""
 
 server = _Server("ftirt", instructions=INSTRUCTIONS)
@@ -91,10 +94,10 @@ def study_format(kind: str = "") -> dict:
 
 
 @tool
-def validate_studies(studies: dict) -> dict:
+def validate_studies(studies: dict, order: list[str] | None = None) -> dict:
     """Static checks of {name: study}: {ok, studies: {name: {ok, kind, errors (each says the fix), estimate_s}},
-    order, minutes, errors}."""
-    return api.validate_request(studies)
+    order, minutes, errors}. order: the names in the order they run (as run_studies')."""
+    return api.validate_request(studies, order)
 
 
 @tool
@@ -104,10 +107,12 @@ def instrument() -> dict:
 
 
 @tool
-def run_studies(studies: dict, wait_s: float = 40) -> dict:
+def run_studies(studies: dict, order: list[str] | None = None, wait_s: float = 40) -> dict:
     """Validate {name: study} and start the request in its own process; returns within wait_s (<= 45) with the
-    request id and its progress (or awaiting_confirmation, or the refusal with every error)."""
-    return api.run_studies(studies, wait_s=min(float(wait_s), wait_cap(45)), by="chat")
+    request id and its progress (or awaiting_confirmation, or the refusal with every error). order: the names in the
+    order they run; give it whenever the order matters (a background before a spectrum): the names may reach ftirt
+    sorted alphabetically, and without order they run as they arrive."""
+    return api.run_studies(studies, wait_s=min(float(wait_s), wait_cap(45)), by="chat", order=order)
 
 
 @tool

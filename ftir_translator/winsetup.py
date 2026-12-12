@@ -42,7 +42,10 @@ def check(log: W.Log | None = None) -> bool:
 # The setup-side helpers ftirt and instront had in common are labt's (2026.12.10.22): W.ssh_shell, W.quote_exe,
 # W.this_host, W.remote_command, W.connect_entry, W.connect_text, W.write_connect, W.check_tk, W.precompile.
 NEEDS = ("The bridge must run at the PC, in the desktop session where OMNIC runs: Start > ftirt > ftirt session\n"
-         "(or at log-in; from SSH: `ftirt bridge start`).")
+         "(or at log-in; from SSH: `ftirt bridge start`).\n"
+         "An entry from before the installer (python.exe -m ftir_translator.mcp_server, a pip install) must be\n"
+         "replaced by this one: it fails with \"No module named 'ftir_translator'\" and the app shows no ftirt tools\n"
+         "(2026-12-11 21:45; the app's log: ~/Library/Logs/Claude/mcp-server-ftirt.log on a Mac).")
 
 
 def connect_entry(on_path: bool, python: Path, target: str | None = None, shell: str | None = None) -> dict:

@@ -94,6 +94,27 @@ def background_reference() -> Path:
     return home() / name
 
 
+def _live(name: str) -> Path:
+    """A file of the instrument's (facility PC: live\\, shared by every account; else this account's home); the
+    simulator's apart."""
+    name = ("sim_" if simulated() else "") + name
+    if facility_active():
+        return facility_dir() / "live" / name
+    return home() / name
+
+
+def background_last() -> Path:
+    """The newest background ftirt collected, clean or not (diagnostics reads its interferogram); beside it
+    <name>.json: the bench when it was collected (gain, range)."""
+    return _live("background_last.spa")
+
+
+def bench_state() -> Path:
+    """The bench's state as ftirt last left it: an alignment stopped (collections refused until a full one), or one
+    completed (the next clean background becomes the reference without a comparison)."""
+    return _live("bench_state.json")
+
+
 def lock_path() -> Path:
     """The instrument lock's record (labt's InstrumentLock adds <name>.lock beside it): on a facility PC in live\\,
     shared by every account (one request at a time, whoever's); else this account's home. The simulator's apart."""

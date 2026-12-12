@@ -53,7 +53,7 @@ FORMAT = {
         "alignment": {
             "admin": "the instrument admin's only",
             "what": "OMNIC's automatic alignment (AutoTune), about 4 minutes; its stages reported as it goes",
-            "go_ahead": "yes: a person confirms nothing is on the crystal and the sample area is closed",
+            "go_ahead": "yes: a person confirms nothing is on the crystal (or its cover is) and the sample area is closed",
             "example": {"kind": "alignment"}},
         "bench": {
             "admin": "the instrument admin's only",
@@ -62,7 +62,9 @@ FORMAT = {
             "go_ahead": "no: nothing moves; the settings stay until OMNIC is restarted (it opens default.exp again)",
             "example": {"kind": "bench", "gain": 1}},
     },
-    "conventions": ("A request is {name: study}; studies run in their order, each collection after its own go-ahead "
+    "conventions": ("A request is {name: study}; studies run in `order` (run_studies' list of the names), else in "
+                    "the order the names arrive, which on the way from a chat may be sorted alphabetically "
+                    "(2026-12-11 21:50): give order whenever it matters. Each collection runs after its own go-ahead "
                     "(a person changes the sample between them). A spectrum needs a current background: start a "
                     "request with one unless the person says OMNIC has one. Units: cm-1, s."),
 }
@@ -170,10 +172,29 @@ def _admin_check(name: str, study: dict, prof: dict) -> list[str]:
     return errors
 
 
-def validate(studies, prof: dict) -> dict:
-    """{ok, studies: {name: {ok, kind, errors, estimate_s}}, order, minutes, errors}."""
+def order_errors(studies: dict, order) -> list:
+    """`order`, when given: every study's name once, nothing else."""
+    if order is None or order == []:
+        return []
+    if not isinstance(order, list) or not all(isinstance(n, str) for n in order):
+        return ["order: a list of the studies' names"]
+    errs = []
+    if len(set(order)) != len(order):
+        errs.append("order: each name once")
+    missing, extra = [n for n in studies if n not in order], [n for n in order if n not in studies]
+    if missing:
+        errs.append(f"order: missing {', '.join(missing)}")
+    if extra:
+        errs.append(f"order: no study named {', '.join(extra)}")
+    return errs
+
+
+def validate(studies, prof: dict, order=None) -> dict:
+    """{ok, studies: {name: {ok, kind, errors, estimate_s}}, order, minutes, errors}. `order`: the names in the order
+    they run (a chat's {name: study} may reach ftirt with its names sorted); else the order they came in."""
     if not isinstance(studies, dict) or not studies:
         return {"ok": False, "studies": {}, "order": [], "minutes": 0, "errors": ["studies: {name: study}, at least one"]}
+    oerr = order_errors(studies, order)
     out, total = {}, 0.0
     for name, s in studies.items():
         errs = check(name, s, prof)
@@ -181,19 +202,21 @@ def validate(studies, prof: dict) -> dict:
         total += est
         out[name] = {"ok": not errs, "kind": s.get("kind") if isinstance(s, dict) else None, "errors": errs,
                      "estimate_s": round(est, 1)}
-    return {"ok": all(r["ok"] for r in out.values()), "studies": out, "order": list(studies),
-            "minutes": round(total / 60.0, 2), "errors": []}
+    return {"ok": all(r["ok"] for r in out.values()) and not oerr, "studies": out,
+            "order": list(order) if order and not oerr else list(studies), "minutes": round(total / 60.0, 2),
+            "errors": oerr}
 
 
 def question_text(name: str, study: dict, prof: dict) -> str:
     """The go-ahead's question for one collection: what the person must have done, and what ftirt will do."""
     if study.get("kind") == "alignment":
         return (f"ftirt will align the bench ({name}: OMNIC's AutoTune, about {estimate_s(study, prof) / 60:.0f} "
-                "min). Is nothing on the crystal, the pressure arm up and the sample area closed? Answer yes or no.")
+                "min). Is nothing on the crystal (or the cover on it), the pressure arm up and the sample area closed? "
+                "Answer yes or no.")
     s = resolved(name, study, prof)
     how = f"{s['scans']} scans at {s['resolution']:g} cm-1, about {estimate_s(s, prof):.0f} s"
     if s["kind"] == "background":
         return (f"ftirt will collect a background ({name}: {how}); it replaces OMNIC's current background. Is the "
-                "crystal clean and empty? Answer yes or no.")
+                "crystal clean and empty (or the cover on it)? Answer yes or no.")
     return (f"ftirt will collect the spectrum \"{s['title']}\" ({how}). Is the sample on the crystal, the pressure "
             "arm down? Answer yes or no.")

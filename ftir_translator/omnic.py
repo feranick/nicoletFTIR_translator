@@ -17,11 +17,18 @@ instrument (2026-12-11):
                 writes whatever OMNIC has selected: after a STOP, the stopped partial (2026-12-11 17:29)
   delete_selected()  [DeleteSelectedSpectra]: the selected spectrum out of the window (ftirt's own background display
                 only, after its file was read: instrument._background_check)
+  close_collect_window()  after a STOP: [StopCollect] leaves OMNIC's Collect Sample window open, paused, its "Add to
+                Window1" greyed, the partial in it; the next collection went into it (C6). [CloseWindow] closes it,
+                and the next collection is a spectrum of its own (F6, 2026-12-11 22:08-22:22). The partial is lost:
+                DDE's [Add] is Process > Add (refused: "the current number of selected spectra"), not the window's
+                Add button. Sent only when OMNIC's title names a Collect window: [CloseWindow] closes the active one
 
 The admin's verbs (planning.md 2.0):
   bench()       the Bench group (Gain, Velocity, Aperture, Source, BeamSplitter, Detector, ...), read 2026-12-11 15:41;
                 an item OMNIC refuses is reported, not a failure
   set_bench(want)  pokes Bench Gain / Velocity and reads them back (never while busy)
+  set_range(high, low)  Bench HighCutoff / LowCutoff back to what they were: a STOPPED AutoTune left 5500 / 400 where
+                default.exp has 4000 / 400 (22:29), and OMNIC then warned "the background spectral range is not good"
   autotune()    [AutoTune Polling]: the bench's alignment, about 228 s (15:45); its stages in Result Current
   result_current()  Result Current: AutoTune's stage ("Maximizing laser signal" ... "Auto alignment complete")
 """
@@ -63,8 +70,9 @@ def _num(v: str) -> float | None:
 
 
 class Omnic:
-    def __init__(self, port):
+    def __init__(self, port, title=None):
         self.p = port
+        self.title = title or getattr(port, "window_title", None)     # OMNIC's main window title, where known
 
     def busy(self) -> bool:
         return self.p.request(BUSY_ITEM) != "Enabled"
@@ -152,6 +160,42 @@ class Omnic:
                       "ok": got is not None and abs(got - float(v)) <= 1e-4 * max(1.0, abs(float(v)))}
         return out
 
+    def set_range(self, high: float, low: float) -> dict:
+        """Bench HighCutoff / LowCutoff poked and read back: {high_cutoff: {asked, before, read, ok}, ...}; a refusal
+        is reported, not raised (the caller puts back what a stopped alignment changed)."""
+        out = {}
+        for k, v in (("high_cutoff", high), ("low_cutoff", low)):
+            item = BENCH_ITEMS[k]
+            try:
+                before = _num(self.p.request(item))
+                if before is not None and abs(before - float(v)) < 1e-6:
+                    out[k] = {"asked": v, "before": before, "read": before, "ok": True}
+                    continue
+                self.p.poke(item, f"{float(v):g}")
+                got = _num(self.p.request(item))
+                out[k] = {"asked": v, "before": before, "read": got,
+                          "ok": got is not None and abs(got - float(v)) < 1e-6}
+            except DDEError as ex:
+                out[k] = {"asked": v, "ok": False, "error": f"{item}: {ex.code}"}
+        return out
+
+    def close_collect_window(self) -> str:
+        """After a STOP: closes OMNIC's Collect Sample (or Collect Background) window if its title says it is the
+        active one; says what it did."""
+        try:
+            t = self.title() if self.title else None
+        except Exception:  # noqa: BLE001 - not known: nothing closed
+            t = None
+        if t is None:
+            return "OMNIC's window not known: nothing closed"
+        if "[Collect" not in t:
+            return f"no Collect window in front ({t!r}): nothing closed"
+        try:
+            self.p.execute("[CloseWindow]")
+        except DDEError as ex:
+            return f"OMNIC refused [CloseWindow] ({ex.code}) on {t!r}: close it at the PC"
+        return f"closed {t!r}"
+
     def autotune(self) -> None:
         self._exec("[AutoTune Polling]")
 
@@ -201,7 +245,7 @@ class SimPort:
     def _state(self) -> dict:
         st = {"scans": "32", "resolution": "1.000000", "format": "Absorbance", "preview": "TRUE",
               "result_error": "OK", "collecting": None, "selected": None, "background": None, "running": True,
-              "starting_until": None, "dialog": None,
+              "starting_until": None, "dialog": None, "collect_window": False,
               "sample_on_crystal": False, "invisible": None, "window": [], "result_current": "",
               "bench": {"Gain": "1.000000", "Velocity": "0.474700", "Aperture": "100.000000", "Source": "IR",
                         "BeamSplitter": "KBr", "Detector": "DTGS KBr", "BeamPath": "FrontMain", "ADC": "24",
@@ -212,6 +256,8 @@ class SimPort:
             st["collecting"] = None
             if c["what"] == "autotune":
                 st["result_current"] = "Auto alignment complete"
+            elif c["what"] == "spectrum" and c.get("into_collect_window"):   # C6: into the stopped one's window,
+                st["collect_window"] = True                                  # not where [Display] finds it
             elif c["what"] == "spectrum":         # into OMNIC's invisible DDE window: [Display] shows and selects it
                 st["invisible"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
             else:
@@ -244,6 +290,13 @@ class SimPort:
     def dialogs(self) -> list[str]:
         d = self._state().get("dialog")
         return [d] if d else []
+
+    def window_title(self) -> str | None:
+        st = self._state()
+        if not st["running"]:
+            return None
+        return "OMNIC - [Collect Sample]" if st.get("collect_window") or st.get("collecting") and \
+            st["collecting"]["what"] == "spectrum" else "OMNIC - [Window1]"
 
     def answer_dialog(self) -> None:
         """A person answers OMNIC's dialog (tests)."""
@@ -283,7 +336,7 @@ class SimPort:
                 st[k] = f"{float(value):.6f}" if k == "resolution" else (value.upper() if k == "preview" else value)
                 self._save(st)
                 return
-        if item in ("Bench Gain", "Bench Velocity"):
+        if item in ("Bench Gain", "Bench Velocity", "Bench HighCutoff", "Bench LowCutoff"):
             st["bench"][item[6:]] = f"{float(value):.6f}"
             self._save(st)
             return
@@ -305,7 +358,8 @@ class SimPort:
             secs = (5.0 + scans * 2.875 / res) / self.speed
             st["collecting"] = {"what": what, "title": m.group(2) or what, "scans": scans, "resolution": res,
                                 "format": st["format"], "time": time.strftime("%a %b %d %H:%M:%S %Y"),
-                                "until": time.time() + secs, "preview": st["preview"] == "TRUE"}
+                                "until": time.time() + secs, "preview": st["preview"] == "TRUE",
+                                "into_collect_window": what == "spectrum" and bool(st.get("collect_window"))}
             st["result_error"] = "OK"
             self._save(st)
             return
@@ -338,14 +392,21 @@ class SimPort:
             st["selected"], st["result_error"] = None, "OK"
             self._save(st)
             return
-        if command == "[StopCollect]":                # the stopped partial stays, selected (2026-12-11 17:26)
+        if command == "[StopCollect]":
             c = st["collecting"]
-            if c and c["what"] == "autotune":
-                st["result_current"] = "Auto alignment stopped"
-            elif c and c["what"] == "spectrum":
-                st["selected"] = {k: c[k] for k in ("title", "scans", "resolution", "format", "time")}
-                st["window"] = st["window"] + [c["title"]]
+            if c and c["what"] == "autotune":     # Result Current keeps the stage (22:03); the range left at 5500
+                st["bench"]["HighCutoff"] = "5500.000000"                   # (22:29)
+            elif c and c["what"] == "spectrum":   # the Collect Sample window stays, paused, Add greyed (22:10)
+                st["collect_window"] = True
             st["collecting"], st["result_error"] = None, "OK"
+            self._save(st)
+            return
+        if command == "[CloseWindow]":            # the active window: Collect Sample if open (22:08), else Window1
+            if st.get("collect_window"):
+                st["collect_window"] = False
+            else:
+                st["window"], st["selected"] = [], None
+            st["result_error"] = "OK"
             self._save(st)
             return
         m = re.fullmatch(r'\[Export "([^"]+)"\]', command)

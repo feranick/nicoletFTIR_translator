@@ -62,7 +62,7 @@ VIAddVersionKey "LegalCopyright" "MIT license"
 !define MUI_WELCOMEPAGE_TITLE "${APPNAME} ${VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "This installs ftirt for every account on this PC: LLM apps collect backgrounds and spectra on the Thermo Nicolet iS5 through OMNIC's DDE interface, each after a person's go-ahead, with what OMNIC wrote read back and checked.$\r$\n$\r$\nIt goes to C:\Program Files\ftirt, with its own Python and every package. Each account keeps its own profile and results. OMNIC can stay open.$\r$\n$\r$\nftirt's running processes are ended for the update (a running request is stopped cleanly first, and OMNIC's settings put back)."
 !define MUI_FINISHPAGE_TITLE "ftirt is installed"
-!define MUI_FINISHPAGE_TEXT "Next steps:$\r$\n$\r$\n1. Start > ftirt > ftirt session, in the account where OMNIC runs (or tick 'the session at log-in'): its window runs the bridge.$\r$\n2. The Claude app on another computer: connect.txt has its entry (ftirt-mcp over SSH).$\r$\n3. A first look: Start > ftirt > ftirt PowerShell, then ftirt instrument."
+!define MUI_FINISHPAGE_TEXT "Next steps:$\r$\n$\r$\n1. Start > ftirt > ftirt session, in the account where OMNIC runs (or tick 'the session at log-in'): its window runs the bridge.$\r$\n2. The Claude app on another computer: connect.txt has its entry (ftirt-mcp over SSH); an older entry naming python.exe -m ftir_translator.mcp_server must be replaced by it.$\r$\n3. A first look: Start > ftirt > ftirt PowerShell, then ftirt instrument."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "Show how to connect from another computer"
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenConnect

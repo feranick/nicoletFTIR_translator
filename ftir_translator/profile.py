@@ -36,11 +36,12 @@ DEFAULTS = {
     },
     "bench": {                           # what a bench study may set (the Bench tab's dropdowns: to check against them)
         "gains": [1.0, 2.0, 4.0, 8.0],
-        "velocities": [0.1581, 0.3165, 0.4747, 0.6329, 0.9494, 1.2659, 1.8988],     # cm/s; 0.4747 the iS5's now
+        "velocities": [0.4747],          # cm/s: OMNIC's Optical velocity list here has 0.4747 only (DTGS, 21:48)
     },
     "diagnostics": {                     # OMNIC's Bench tab, 2026-12-11 16:57: "Outside acceptable range: 1.0 - 9.8
         "signal_range": {"gain": 1.0, "min": 1.0, "max": 9.8},                     # (Gain:1)", Max 0.97, Min -0.53
-    },
+        "range_cm1": [4000.0, 400.0],    # the Bench tab's Max / Min range limit (default.exp); 5500 after a stopped
+    },                                   # alignment (22:29): flagged
     "admin": {
         "alignment_s": 240.0,            # AutoTune took 228 s (15:45)
         "alignment_max_s": 600.0,        # not idle by then: stopped, the request fails

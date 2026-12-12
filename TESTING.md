@@ -67,6 +67,10 @@ connections and installed correctly, as dsxt's and phnt's do.
 
 | Test | Steps | Expected | Remote |
 |---|---|---|---|
+E4 **passed** 2026-12-11 21:10-21:39 (2026.12.11.47-.48, over RDP): after `ftirt admin init`, ftirt session is labt's
+window (the line, code, fingerprint and QR code; the FTIR; STOP; End session) hosting the bridge. With .47 the whole
+desktop slowed down while it was open; .48 fixed it (normal with OMNIC open and closed, 21:39).
+
 | E0 | The release's `ftirt-setup-<version>.exe` on the PC, after INSTALL.md's "From a pip install to the installer" (`ftirt bridge remove`, the Claude app quit, `pip uninstall ftir-translator`); defaults kept | installed with warnings at most (`install.log`: "the MCP server loads", "tkinter ... can open", OMNIC's path); the Start menu; `ftirt instrument` reachable in ftirt PowerShell | yes |
 | E0b | (.46) The update over .44: Start > ftirt > ftirt session | no `ftirt bridge` shortcut left (Start menu, Startup); the window: Bridge idle, OMNIC reachable, Request none; a request from the chat shows in it with its go-ahead question, STOP stops it; End session (with no request) closes it and `ftirt instrument` says the bridge is not running; a second ftirt session brings the first forward | yes |
 | E1 | From the Mac: `ssh -T -x -o BatchMode=yes <user>@<pc>.mit.edu ftirt instrument`; the Claude app's entry changed to `connect.txt`'s (`ftirt-mcp`); "what is the FTIR set to?" in a new chat | the instrument's JSON, no password; the tools answer as in D4 | yes |
@@ -79,6 +83,18 @@ connections and installed correctly, as dsxt's and phnt's do.
 
 ## Phase 6: the admin's kinds (2026.12.11.43; planning.md 2.3)
 
+F1-F4 and F6 **passed** 2026-12-11 21:46-22:29 (2026.12.11.48, over RDP, the ATR's cover in place of the crystal;
+planning.md section 3 has the readings). F1: every bench item read, as the tab shows them; the signal 0.9866
+against the tab's 0.97, "low" as OMNIC's own. F2: gain 2 set and shown (Max 1.95), then 1; OMNIC's lists: Gain
+Autogain, 1, 2, 4, 8; Optical velocity 0.4747 only (the profile's velocities now [0.4747]); Resolution 1 (0.8-32).
+F3: AutoTune's four stages, 217 s; the signal after it 1.00 (the tab). F4: STOP 80 s in; OMNIC idle at once, Result
+Current unchanged; but the bench was left out of alignment (a collection stalled at 4/32, the range 5500) until a
+full alignment (22:23-22:27, 234 s). F6: `[StopCollect]` leaves the Collect Sample window open (preview on: in
+preview; off: paused, Add greyed); DDE's `[Add]` is Process > Add (refused); `[CloseWindow]` closes the window and
+the next collection is a spectrum of its own: ftirt's STOP from 2026.12.11.49. Found on the way, fixed in .49: the
+studies ran sorted by name (`order`); diagnostics showed the older reference and no verdict at gain 2; the first
+background after an alignment flagged as having bands.
+
 | Test | Steps | Expected | Remote |
 |---|---|---|---|
 | F1 | A chat (the admin's SSH entry): a `diagnostics` study; then Expt Set's Bench tab | the bench values as the tab shows them (gain 1, velocity 0.4747, aperture 100, DTGS KBr, KBr, IR, 4000-400); no `not_read` (else: the item names to fix); the signal from the reference background near the tab's Max (0.97-1.00) with its verdict | yes |
@@ -87,3 +103,6 @@ connections and installed correctly, as dsxt's and phnt's do.
 | F4 | `alignment`, then STOP from the chat after about 60 s | what Result Current says ("Auto alignment stopped"?) and whether OMNIC is idle within 15 s; if not: how AutoTune is stopped (a person at the PC) | yes |
 | F5 | Probe, a person at the PC: `dde_check.ps1 -Items "MenuStatus LaserAdjustment"`, then Diagnostic tab > Laser Verification... by hand, noting what it asks for | what laser verification needs (a standard in the beam? a dialog?); then whether `[LaserAdjustment]` opens the same; where "Last verified" is kept | no: a person decides each step |
 | F6 | The C6 fix's probe (planning.md section 3, 17:57): `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, `-Items "MenuStatus Add;MenuStatus CollectSample"`, `-Exec "[Add]"`, then the Window menu | the partial added to Window1, the Collect Sample window closed; then a collection after it a new spectrum | yes (an empty crystal) |
+| F7 | (.49) C6 again: a background, then a spectrum STOPped from the chat about 30 s in, then a spectrum | the stopped one "not kept; closed 'OMNIC - [Collect Sample]'"; no Collect Sample window left; the next spectrum reliable, its own title (C6 passes) | yes (the cover) |
+| F8 | (.49) An alignment STOPped from the chat; then a background request; then an alignment and a background | the stop says the bench may be out of alignment, the range put back (4000); the background refused ("A full alignment must run first"); after the alignment the background is "the first background after an alignment: now the reference"; `diagnostics` without a range warning | yes |
+| F9 | (.49) Restart OMNIC (default.exp again: 4000-400), a background, `diagnostics` | no `range_warning`; Collect Status without "the background spectral range is not good" | yes |

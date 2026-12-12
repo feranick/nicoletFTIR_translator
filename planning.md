@@ -580,6 +580,12 @@ tagged:** ftirt's session.py gives way to `bridge.Host` and `sessionui.single_ma
    translator hands over to labt's window and the flag is lost: a full window at every log-in. ftirt 2026.12.12.50
    iconifies the window at the panel's first `view()` (`tkinter._default_root`); a `minimized=` for
    `sessionui.main` would serve every translator (dsxt's and instront's log-in shortcuts too).
+4. **labt 2026.12.10.23's template repeats the .48 slowdown** (2026-12-12 01:20, while ftirt moved onto it): the
+   template's `session.Panel.rows` calls `instrument.connect().status()`, from `view()`, on the window's Tk thread,
+   while the bridge serves in the same process. Its docstring says to read the heartbeat instead, but the code does
+   not: a translator over DDE (ftirt's OMNIC) slows the whole desktop with it (section 3, 2026-12-11 21:25), and any
+   translator waits behind a running verb. ftirt's `session.Panel.rows` reads the heartbeat (`omnic_text`); the
+   template's should too. And .23's `sessionui.main` (the facility window) still takes no `minimized` (note 3).
 2. **A Tk panel's `view()` must never wait** (the .48 slowdown, section 3): it runs on the window's thread every
    second; anything it shows comes from the heartbeat or a cache. Worth a line in `sessionui`'s docstring and in the
    template's facility_session.
@@ -848,4 +854,27 @@ the chat, `operator.chat_answers`).
   diagnostics request started OMNIC; its "Smart Accessory Change" dialog was named in the request's stage until
   answered at the PC (Diamond), then the study ran (111 s in all). Every start of OMNIC asks it: a request from the chat
   after OMNIC was closed waits for a person; whether OMNIC can skip it for the mounted accessory: to look at, at the PC.
+
+
+
+**F5's read-only part, E3 again, labt 2026.12.10.23 (2026-12-12 01:01-01:20, over RDP).**
+- **F5** (`dde_check.ps1`, nothing changed): the laser over DDE is `LaserAdjustment` only (`LaserVerification`,
+  `VerifyLaser`, `CalibrateLaser`, `LaserCalibration`, `VerifySmartAccessory`, `ResetBench`: refused, unknown); it
+  answered Enabled at 15:41 on 12-11 (Default - Transmission, Accessory None) and **Disabled** at 01:01 and 01:06
+  (after "Smart Accessory Change" answered Diamond), while AutoTune, StartBenchAlign and CollectSample were
+  Enabled. The bench has no laser item (`Bench LaserFrequency`, `Laser`, `LaserWavenumber`, `LaserVerified`,
+  `LastLaserVerification`: refused). "Last verified: Nov 23, 2026": no file in OMNIC's folders (`C:\Program Files
+  (x86)\omnic`, `C:\my documents\omnic`) written that day, and no text file there with the date: kept by the bench
+  itself, most likely. The Diagnostic tab's **Laser Verification...** answered: "An accessory is in the sample
+  compartment. Remove the accessory and sample. Then choose OK." (Cancelled.) **So laser verification is a person's
+  job at the PC** (the iD7 out, then back, an alignment and a background after it), not a kind. What ftirt can
+  watch: the laser frequency in each spectrum's history ("Laser frequency normalized ...": to look at).
+- **E3 with 2026.12.12.50**: the setup again (the session at log-in ticked), Windows restarted, logged in over RDP:
+  the session **minimized** (a taskbar button); the chat reached 2026.12.12.50 at once, "OMNIC is not running".
+- **labt 2026.12.10.23** (`bridge.Host`, `sessionui.single_main`): ftirt 2026.12.12.51 moves onto them: its own
+  single-mode window (session.py's Session and Tk code) is gone; `session.Panel` is what both windows show (the FTIR
+  from the heartbeat, the request, its question, STOP); `instrument.host()` the bridge as a window hosts it; the
+  facility window hosts it through the same Host. Under Xvfb: `ftirt session` (sim) serves the bridge (kind session),
+  shows "reachable, idle", closes and stops it. At the PC: E3 and E4 again (the facility window, minimized at log-in,
+  hosting the bridge), and E0b (the single mode, on a PC without the facility: not this one).
 

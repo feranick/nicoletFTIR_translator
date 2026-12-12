@@ -78,8 +78,8 @@ def test_a_session_hosts_the_bridge_when_none_runs(env):
     """`ftirt session` (facility_session): a user's session window serves the bridge in their desktop when no other
     serves its folder, and stops it with the session; while another serves, it hosts none."""
     from ftir_translator import facility_session as FS
-    b = FS.host_bridge()
-    assert b is not None
+    h = FS.host_bridge()
+    assert h is not None and h.serving()
     over = instrument.OmnicBridge()
     until(lambda: over.client.alive()[0])
     assert FS._bridge_row() == ["the bridge", "in this window"]
@@ -94,33 +94,54 @@ def test_a_session_hosts_the_bridge_when_none_runs(env):
     assert FS._bridge_row() == ["the bridge", "not running"]
 
 
-def test_ftirt_session_runs_the_bridge_and_shows_it(env, chat_answers):
-    """`ftirt session` (session.py, as dsxt's): the bridge in a thread of the window's process; what the window shows
-    comes from plain functions (no display needed); a second session sees the first; End stops the bridge."""
-    from ftir_translator import session as SE
-    s = SE.Session()
-    assert s.other() is None and s.start()
+def test_ftirt_session_hosts_the_bridge_one_at_a_time(env):
+    """`ftirt session` on labt's bridge.Host (labt 2026.12.10.23; ftirt's own Session until 2026.12.12.50): the bridge
+    in a thread of the window's process, kind session; a second one refused, naming the first; ending stops it."""
+    h = instrument.host()
+    assert h.start(poll=0.02)
     over = instrument.OmnicBridge()
     until(lambda: over.client.alive()[0])
-    hb = over.client.heartbeat()
-    assert hb["kind"] == "session"
-    s2 = SE.Session()
-    assert s2.other() is None            # the same process: a second process sees it (pid check), as in dsxt
-    until(lambda: (over.client.heartbeat().get("instrument") or {}).get("reachable"))
-    rows = dict(SE.lines(SE.snapshot(s.folder)))
-    assert rows["Bridge"].startswith(("idle", "answering")) and rows["OMNIC"].startswith("reachable")
-    assert rows["Request"] == "none"
-    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
-    until(lambda: api.study_status(r["request"]).get("awaiting_confirmation"))
-    rows = dict(SE.lines(SE.snapshot(s.folder)))
-    assert r["request"] in rows["Request"] and "Waiting for a go-ahead" in rows["Request"]
+    assert over.client.heartbeat()["kind"] == "session"
+    second = instrument.host()
+    assert not second.start() and "a session" in second.error
+    assert h.end_when_free() and not h.serving() and over.client.heartbeat()["state"] == "stopped"
+
+
+def test_the_panel_shows_the_request_its_question_and_answers_it(env, chat_answers):
+    """What both windows show of ftirt (session.Panel): the FTIR from the heartbeat, the request, its go-ahead question
+    with Yes, and labt's single-mode texts from it."""
+    import time
+    from lab_translator import sessionui
+    from ftir_translator import session as SE
+    h = instrument.host()
+    assert h.start(poll=0.02)
+    try:
+        p = SE.Panel()
+        until(lambda: dict(p.view()["rows"])["the FTIR"].startswith("reachable"))
+        assert p.view()["request"] == {}
+        r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+        q = until(lambda: p.view()["request"].get("question"))
+        v = p.view()["request"]
+        assert v["request"] == r["request"] and v["can_answer"] and v["can_stop"] and "background" in q
+        t = sessionui.single_texts("ftirt", SE.TITLE, "1", {"state": "idle"}, p.view(), [], asked_at=time.time() - 5)
+        assert t["yes"] and t["stop"] and t["request_line"].startswith(r["request"])
+        p.answer(r["request"], True)
+        assert until(ended(r["request"]))["state"] == "finished"
+        assert p.view()["request"] == {}
+    finally:
+        h.end_when_free()
+
+
+def test_stop_from_the_panel(env, chat_answers, monkeypatch):
+    from ftir_translator import session as SE
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "20")
+    p = SE.Panel()
+    r = api.run_studies({"bkg": {"kind": "background", "scans": 128}}, wait_s=0, inline=True)
     answer_each(r["request"], ["yes"])
-    until(ended(r["request"]))
-    s.ask_other_to_raise()
-    assert s.raise_asked() and not s.raise_asked()
-    s.set_on_top(False)
-    assert s.on_top() is False
-    assert s.stop_when_free() and over.client.heartbeat()["state"] == "stopped"
+    until(lambda: api.study_status(r["request"]).get("stage") == "running")
+    p.stop(r["request"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "stopped" and st["stopped_from"] == SE.WHERE
 
 
 def test_the_session_window_never_waits_on_the_bridge(env, monkeypatch):

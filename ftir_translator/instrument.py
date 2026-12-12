@@ -769,6 +769,13 @@ def make_bridge(kind: str = "console"):
                     info=lambda: bridge_info(inst), mode="sim" if config.simulated() else "dde", kind=kind)
 
 
+def host():
+    """The bridge as a session window hosts it (labt's bridge.Host, 2026.12.10.23): one at a time; ending waits for a
+    running request to put OMNIC's settings back."""
+    from lab_translator.lock import InstrumentLock
+    return B.Host(make_bridge(kind="session"), holding=lambda: InstrumentLock(config.lock_path()).holder())
+
+
 def bridge_info(inst: FTIR) -> dict:
     """The heartbeat's view of OMNIC (every few seconds): reachable, busy, the dialogs it shows."""
     st = inst.status()

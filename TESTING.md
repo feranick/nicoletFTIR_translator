@@ -78,6 +78,7 @@ window (the line, code, fingerprint and QR code; the FTIR; STOP; End session) ho
 desktop slowed down while it was open; .48 fixed it (normal with OMNIC open and closed, 21:39).
 
 | E0 | The release's `ftirt-setup-<version>.exe` on the PC, after INSTALL.md's "From a pip install to the installer" (`ftirt bridge remove`, the Claude app quit, `pip uninstall ftir-translator`); defaults kept | installed with warnings at most (`install.log`: "the MCP server loads", "tkinter ... can open", OMNIC's path); the Start menu; `ftirt instrument` reachable in ftirt PowerShell | yes |
+| E3b | (.51, labt .23) The setup over .50 (the session at log-in kept ticked); restart; log in (RDP) | the facility window minimized at log-in, hosting the bridge ("the bridge: in this window"); a request from the chat with its go-ahead answered in the window, STOP from the window; End session stops the bridge after a running request | yes |
 | E0b | (.46) The update over .44: Start > ftirt > ftirt session | no `ftirt bridge` shortcut left (Start menu, Startup); the window: Bridge idle, OMNIC reachable, Request none; a request from the chat shows in it with its go-ahead question, STOP stops it; End session (with no request) closes it and `ftirt instrument` says the bridge is not running; a second ftirt session brings the first forward | yes |
 | E1 | From the Mac: `ssh -T -x -o BatchMode=yes <user>@<pc>.mit.edu ftirt instrument`; the Claude app's entry changed to `connect.txt`'s (`ftirt-mcp`); "what is the FTIR set to?" in a new chat | the instrument's JSON, no password; the tools answer as in D4 | yes |
 | E2 | Run the setup again over a running bridge and a chat's ftirt-mcp | both end (the heartbeat says stopped), the update installs, the bridge starts again from the last page | yes |
@@ -109,6 +110,10 @@ background after an alignment flagged as having bands.
 | F4 | `alignment`, then STOP from the chat after about 60 s | what Result Current says ("Auto alignment stopped"?) and whether OMNIC is idle within 15 s; if not: how AutoTune is stopped (a person at the PC) | yes |
 | F5 | Probe, a person at the PC: `dde_check.ps1 -Items "MenuStatus LaserAdjustment"`, then Diagnostic tab > Laser Verification... by hand, noting what it asks for | what laser verification needs (a standard in the beam? a dialog?); then whether `[LaserAdjustment]` opens the same; where "Last verified" is kept | no: a person decides each step |
 | F6 | The C6 fix's probe (planning.md section 3, 17:57): `dde_check.ps1 -Collect "stop probe" -StopAfter 10`, `-Items "MenuStatus Add;MenuStatus CollectSample"`, `-Exec "[Add]"`, then the Window menu | the partial added to Window1, the Collect Sample window closed; then a collection after it a new spectrum | yes (an empty crystal) |
+F5's read-only part 2026-12-12 01:01-01:07: laser verification needs the iD7 out of the sample compartment (OMNIC:
+"Remove the accessory and sample"), and its DDE command (`LaserAdjustment`) is Disabled with the accessory in: a
+person's job at the PC, not a kind (planning.md section 3). E3 again with 2026.12.12.50 (01:15): minimized.
+
 F7-F9 **passed** 2026-12-12 00:27-00:42 (2026.12.11.49, over RDP, the cover in; every go-ahead answered in the chat).
 F9: after OMNIC's restart the range 4000-400, no range warning; a background (98.3 s) the new reference; signal 0.948.
 F7: a spectrum STOPped 34.2 s in: "not kept ...; closed 'OMNIC - [Collect Sample]'"; the next spectrum reliable,

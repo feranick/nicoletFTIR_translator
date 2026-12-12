@@ -739,8 +739,8 @@ def bridge_verbs(inst: FTIR) -> dict:
 
 def interferogram_signal(path: Path, bench: dict, prof: dict, raw: bytes | None = None) -> dict:
     """The interferogram of a background file (key 102): max, min, peak to peak and the centerburst's point, against
-    OMNIC's acceptable range for the gain the bench has now (the profile's diagnostics.signal_range, given for one
-    gain; another gain: the numbers only)."""
+    OMNIC's acceptable range for the gain in `bench` (since .49 the gain the background was collected at, kept beside
+    it; the profile's diagnostics.signal_range is given for one gain; another gain: the numbers only)."""
     try:
         title, ifg = spa.interferogram_info(path, raw=raw)
     except (OSError, ValueError) as ex:

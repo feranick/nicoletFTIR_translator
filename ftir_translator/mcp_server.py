@@ -38,6 +38,9 @@ awaiting_confirmation, show its question word for word and say where it can be a
 only with the person's own answer, never your own, and only if answer_in lists the chat. A request with several
 samples asks before each one. STOP: cancel, at once, whenever the person asks; never ask "are you sure" first. A
 stopped collection is not kept (OMNIC keeps a partial spectrum only through its own Add button).
+compacted in an answer: those lists are evenly spaced items of longer ones (shown of how many, the first and the last
+among them), the full data in the request's results on the instrument PC: never present them as every value, nor
+compute a result from them as if complete.
 
 Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
 files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum, and
@@ -79,6 +82,15 @@ def tool(fn):
     return server.tool()(_errors_said(fn))
 
 
+def _compacted(out: dict) -> dict:
+    """Long lists cut to 30 evenly spaced items, said in `compacted` (labt's compact, 2026.12.12.5): the full data
+    stays in the request's folder (each study's result.json) and in the CLI's answer at the PC. ftirt's results carry
+    no spectrum (it is in the .spa and .csv files), so this guards against a list growing later."""
+    from lab_translator import compact
+    f = api.STORE.find(out.get("request")) if isinstance(out, dict) and out.get("request") else None
+    return compact.answer(out, full_in=str(f) if f else None)
+
+
 def wait_cap(limit: float) -> float:
     """In a facility session a tool answers within labt's TOOL_WAIT_S (labt-client gives up after 70 s)."""
     from lab_translator import sessions
@@ -112,14 +124,14 @@ def run_studies(studies: dict, order: list[str] | None = None, wait_s: float = 4
     request id and its progress (or awaiting_confirmation, or the refusal with every error). order: the names in the
     order they run; give it whenever the order matters (a background before a spectrum): the names may reach ftirt
     sorted alphabetically, and without order they run as they arrive."""
-    return api.run_studies(studies, wait_s=min(float(wait_s), wait_cap(45)), by="chat", order=order)
+    return _compacted(api.run_studies(studies, wait_s=min(float(wait_s), wait_cap(45)), by="chat", order=order))
 
 
 @tool
 def study_status(request: str, wait_s: float = 40) -> dict:
     """Progress (state, stage, study i of n) or, once it ended, each study's result and what was put back.
     awaiting_confirmation when the go-ahead waits. Waits up to wait_s (<= 50) for a change."""
-    return api.study_status(request, wait_s=min(float(wait_s), wait_cap(50)))
+    return _compacted(api.study_status(request, wait_s=min(float(wait_s), wait_cap(50))))
 
 
 @tool

@@ -323,3 +323,19 @@ def test_every_study_a_stop_kept_from_starting_has_a_result(chat_answers):
     assert st["results"]["b2"] == {"complete": False, "skipped": "STOP before it started"}
     assert st["results"]["s"]["skipped"] == "STOP before it started"
     assert q
+
+
+def test_omnics_dialog_is_a_warning_at_the_top(monkeypatch):
+    """labt's template 2026.12.14.1 (instront): what the operator reads first lists the instrument's warnings, then
+    the dialogs; they also stay under `instrument`."""
+    from ftir_translator import instrument
+    monkeypatch.setattr(instrument.Simulated, "status", lambda self: {
+        "reachable": True, "simulated": True, "busy": False, "warnings": ["the range is 5500-400"],
+        "dialogs": ["Smart Accessory Change"]})
+    out = api.instrument()
+    assert out["warnings"][0] == "the range is 5500-400"
+    assert "Smart Accessory Change" in out["warnings"][1]
+    assert out["instrument"]["dialogs"] == ["Smart Accessory Change"]
+    monkeypatch.setattr(instrument.Simulated, "status", lambda self: {"reachable": True, "simulated": True})
+    assert "warnings" not in api.instrument()
+

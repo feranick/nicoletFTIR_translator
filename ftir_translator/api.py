@@ -51,7 +51,15 @@ def instrument() -> dict:
     except Exception as ex:  # noqa: BLE001
         return {"ok": False, "errors": [str(ex)]}
     holder = InstrumentLock(config.lock_path()).holder()
-    return {"ok": True, "instrument": st, "busy_with": (holder or {}).get("request")}
+    out = {"ok": True, "instrument": st, "busy_with": (holder or {}).get("request")}
+    # the top level an operator reads (labt's template 2026.12.14.1, instront: a warning only under `instrument` went
+    # unseen): status()'s own warnings, then OMNIC's dialogs; both also stay under `instrument`
+    warnings = [str(w) for w in (st.get("warnings") or [])] if isinstance(st, dict) else []
+    warnings += [f"OMNIC shows {d!r}: nothing that changes the FTIR runs until it is answered at the PC"
+                 for d in ((st.get("dialogs") or []) if isinstance(st, dict) else [])]
+    if warnings:
+        out["warnings"] = warnings
+    return out
 
 
 def checked(studies, order=None) -> tuple[dict, list, dict]:

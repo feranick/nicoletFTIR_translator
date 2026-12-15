@@ -77,3 +77,13 @@ def test_the_nsis_script_compiles(tmp_path):
                         str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True)
     assert p.returncode == 0, p.stdout + p.stderr
     assert out.stat().st_size > 50_000
+
+
+def test_the_session_is_on_every_accounts_desktop():
+    """labt 2026.12.15.4's template: the session on the common desktop, removed by the uninstaller; $DESKTOP is the
+    common one because .onInit sets SetShellVarContext all."""
+    nsi = (ROOT / "installer" / "ftirt.nsi").read_text()
+    assert 'CreateShortcut "$DESKTOP\\ftirt session.lnk"' in nsi and 'Delete "$DESKTOP\\ftirt session.lnk"' in nsi
+    init = nsi[nsi.index("Function .onInit"):]
+    assert "SetShellVarContext all" in init[:init.index("FunctionEnd")]
+

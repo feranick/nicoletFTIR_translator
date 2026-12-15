@@ -122,6 +122,7 @@ jobs:
             if ($acl -match "BUILTIN\\Users") { $acl; throw "'$l' is visible to Users" }
           }
           if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt session.lnk") { throw "the session at log-in is on by default" }
+          if (-not (Test-Path "$env:PUBLIC\Desktop\ftirt session.lnk")) { throw "ftirt session is not on the common desktop" }
           if (Test-Path "$menu\ftirt bridge.lnk") { throw "the old 'ftirt bridge' shortcut is still there" }
           if (Test-Path "$env:ProgramData\ftirt\facility.json") { throw "the facility folder was made without being asked" }
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -197,6 +198,7 @@ jobs:
           if (Test-Path "$dir\python") { $bad += "program files left" }
           if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ftirt") { $bad += "Start menu left" }
           if (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\ftirt session.lnk") { $bad += "the session at log-in left" }
+          if (Test-Path "$env:PUBLIC\Desktop\ftirt session.lnk") { $bad += "the desktop's ftirt session left" }
           if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ftirt") { $bad += "HKLM uninstall entry left" }
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
           if ($mp -split ";" | Where-Object { $_ -ieq "$dir\bin" }) { $bad += "machine PATH entry left" }

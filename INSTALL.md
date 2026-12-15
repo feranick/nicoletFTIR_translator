@@ -21,6 +21,8 @@ network: it carries its own Python with every package (numpy, the MCP SDK, labt,
    - *Add ftirt to every account's PATH*: `ftirt` and `ftirt-mcp` in every terminal and over SSH;
    - *Start menu for every account*: **ftirt session**, **ftirt PowerShell**, the guides, *Connect from another
      computer*; *ftirt admin page* and *Uninstall* for administrators only;
+   - *Session on every account's desktop*: **ftirt session** on the common desktop (Public Desktop), for every
+     account that logs on;
    - *Start the session at log-in (every account)*: off by default. On, ftirt session starts minimized at each
      log-in, in the desktop session where OMNIC runs;
    - *Open port 8913 for users' chats*: the facility session's port in Windows' firewall;

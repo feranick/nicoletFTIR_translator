@@ -273,6 +273,13 @@ Section "Start menu for every account" SecMenu
   !insertmacro AdminsOnly "$SMPROGRAMS\ftirt\Uninstall ftirt.lnk"
 SectionEnd
 
+; The session on the common desktop (Public Desktop: SetShellVarContext all, in .onInit), so every account that logs
+; on finds it there (labt 2026.12.15.4's template). The uninstaller removes it.
+Section "Session on every account's desktop" SecDesktop
+  CreateShortcut "$DESKTOP\ftirt session.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli session" \
+    "$INSTDIR\python\pythonw.exe" 0
+SectionEnd
+
 ; Unticked by default (as dsxt's): the session then starts at every log-in of every account, minimized, in that
 ; account's desktop session (where OMNIC runs); its window runs the bridge. 2026.12.11.43-.44 had a windowless bridge
 ; at log-in instead: its shortcut is removed.
@@ -332,6 +339,7 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The ftirt commands, the session (the bridge in a window; on a facility PC, labt's session for users' chats), the admin page, the MCP server, a private Python with every package (numpy, mcp, labt, Tk), the guides and examples."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "ftirt and ftirt-mcp for every account, also over SSH (the Claude app's entry is then simply ftirt-mcp)."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "ftirt session on the common desktop: every account that logs on to this PC sees it."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecLogin} "ftirt session starts minimized at every log-in, in the desktop where OMNIC runs. Off: start it from the Start menu when needed."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "A facility PC: the firewall lets users' chats reach ftirt session on TCP 8913 (domain and private networks). Off: no one else can pair."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFacility} "Once, by an administrator: ftirt admin init makes C:\ProgramData\ftirt (policy, usage, the session's certificate) from this account's profile. Kept as it is if it exists."
@@ -363,6 +371,7 @@ Section "Uninstall"
   ${EndIf}
   RMDir /r "$SMPROGRAMS\ftirt"
   Delete "$SMSTARTUP\ftirt bridge.lnk"
+  Delete "$DESKTOP\ftirt session.lnk"
   Delete "$SMSTARTUP\ftirt session.lnk"
   RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\bin"

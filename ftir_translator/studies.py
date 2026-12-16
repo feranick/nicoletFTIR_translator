@@ -28,6 +28,10 @@ GO_AHEAD_KINDS = ("background", "spectrum", "alignment")    # a person allows ea
 # result (today they are in the .spa and .csv files), would be cut. WHOLE_IN_CHAT names more parts to keep whole.
 WHOLE_IN_CHAT: tuple = ()
 CUT_IN_CHAT = "series"
+# ftirt's line after labt's reporting note, in every `instrument` and `study_status` answer (labt 2026.12.16.1: chats
+# linked values of their own accord despite the instructions; the note travels with the values).
+REPORTING = ("ftirt's own judgements (`verdict`, `warnings`, `unreliable_because`, `background_check`) are its text: "
+             "quote them, and add none of your own about OMNIC, the bench or the sample.")
 FORMATS = ("absorbance", "transmittance")
 KEYS = {"background": ("kind", "scans", "resolution", "title"),
         "spectrum": ("kind", "scans", "resolution", "title", "format"),

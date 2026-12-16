@@ -5,7 +5,7 @@ import platform
 import threading
 import time
 
-from lab_translator import goahead
+from lab_translator import goahead, reporting
 from lab_translator import requests as R
 from lab_translator.facility import current_user
 from lab_translator.lock import InstrumentLock
@@ -59,6 +59,7 @@ def instrument() -> dict:
                  for d in ((st.get("dialogs") or []) if isinstance(st, dict) else [])]
     if warnings:
         out["warnings"] = warnings
+    out["reporting"] = reporting.note(S.REPORTING)       # each value by itself (labt 2026.12.16.1)
     return out
 
 
@@ -161,6 +162,7 @@ def study_status(request: str, wait_s: float = 0) -> dict:
     if st.get("state") in R.FINISHED:
         out.update({k: st.get(k) for k in ("restored", "go_ahead", "stopped_from", "seconds")})
         out["results"] = {n: res for n in rq.get("order", []) if (res := R.result(f, n))}
+    out["reporting"] = reporting.note(S.REPORTING)       # each value by itself (labt 2026.12.16.1)
     return out
 
 

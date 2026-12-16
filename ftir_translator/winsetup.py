@@ -120,9 +120,13 @@ def main(argv=None) -> int:
     return ACTIONS[a.action](a, python, bindir, log)
 
 
-def connect(user: str | None = None, host: str | None = None, on_path: bool = False) -> str:
-    """`ftirt connect`: the entry and the check, printed by the CLI and written to ~/ftirt/connect.txt."""
+def connect(user: str | None = None, host: str | None = None, on_path: bool | None = None) -> str:
+    """`ftirt connect`: the entry and the check, printed by the CLI and written to ~/ftirt/connect.txt. on_path None:
+    `ftirt-mcp` when this is the installed setup and its bin is on the PATH (as the installer's connect.txt), else
+    this Python's full path (a pip install); True or False to choose (labt 2026.12.16.1)."""
     from . import config
+    if on_path is None:
+        on_path = W.installed_on_path("ftirt")
     python = W.console_python(sys.executable)
     target = f"{user or getpass.getuser()}@{host or W.this_host()}"
     text = connect_text(connect_entry(on_path, python, target), python, on_path)

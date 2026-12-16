@@ -161,7 +161,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("connect", help="the Claude app's entry for another computer: ftirt-mcp over SSH")
     p.add_argument("--user", help="the account to log in with over SSH (default this one)")
     p.add_argument("--host", help="this PC's name as the other computer reaches it (default its own name)")
-    p.add_argument("--on-path", action="store_true", help="ftirt-mcp is on the machine's PATH (the installer)")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--on-path", dest="on_path", action="store_true", default=None,
+                   help="ftirt-mcp, as on the machine's PATH (the default for the installed setup)")
+    g.add_argument("--full-path", dest="on_path", action="store_false",
+                   help="this Python's full path (the default for a pip install)")
     p = sub.add_parser("admin")
     p.add_argument("action", nargs="?", default="page", choices=["page", "init"])
     p.add_argument("--ssh", help="USER@PC: the instrument PC's page from this computer, over SSH")

@@ -42,6 +42,10 @@ compacted in an answer: those lists are evenly spaced items of longer ones (show
 among them), the full data in the request's results on the instrument PC: never present them as every value, nor
 compute a result from them as if complete.
 
+Reporting: each value by itself, as returned, under its own name and unit: no link between two values, no cause,
+no "as expected" or "normal", no step in OMNIC that an answer does not give (every instrument and study_status answer
+repeats this in `reporting`: follow it). An error or a refusal: ftirt's words, as returned; do not guess its cause.
+
 Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
 files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum, and
 report every `warnings` entry to the person (a flat spectrum: nothing on the crystal?; a background with bands: the

@@ -339,3 +339,14 @@ def test_omnics_dialog_is_a_warning_at_the_top(monkeypatch):
     monkeypatch.setattr(instrument.Simulated, "status", lambda self: {"reachable": True, "simulated": True})
     assert "warnings" not in api.instrument()
 
+
+
+def test_every_instrument_and_status_answer_carries_the_reporting_note(chat_answers):
+    """labt 2026.12.16.1 (duettat's C3): the note travels with the values, ftirt's own line after labt's."""
+    from lab_translator import reporting
+    from ftir_translator import studies
+    note = reporting.note(studies.REPORTING)
+    assert api.instrument()["reporting"] == note and note.startswith(reporting.NOTE) and "verdict" in note
+    r = api.run_studies({"d": {"kind": "diagnostics"}}, wait_s=0, inline=True)
+    st = until(ended(r["request"]))
+    assert st["reporting"] == note

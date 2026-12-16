@@ -31,3 +31,22 @@ def test_a_path_with_spaces_is_quoted_for_the_pcs_powershell():
     exe = Path(r"C:\Program Files\Python314\pythonw.exe")
     e = winsetup.connect_entry(False, exe, target="me@pc", shell="powershell")["mcpServers"]["ftirt"]
     assert e["args"][7] == r'& "C:\Program Files\Python314\python.exe" -m ftir_translator.mcp_server'
+
+
+def test_connect_from_the_installed_setup_gives_ftirt_mcp(tmp_path, monkeypatch):
+    """labt 2026.12.16.1 (duettat): `ftirt connect` from the installed setup prints `ftirt-mcp`, as the installer's
+    connect.txt; a pip install the full python.exe form; --full-path / --on-path choose."""
+    from lab_translator import winsetup as W
+    from ftir_translator import cli
+    monkeypatch.setenv("FTIRT_HOME", str(tmp_path / "home"))
+    seen = []
+    monkeypatch.setattr(W, "installed_on_path", lambda tool, *a, **k: seen.append(tool) or True)
+    assert "ftirt-mcp" in winsetup.connect("me", "pc") and seen == ["ftirt"]
+    monkeypatch.setattr(W, "installed_on_path", lambda tool, *a, **k: False)
+    assert "ftir_translator.mcp_server" in winsetup.connect("me", "pc")
+    assert "ftirt-mcp" in winsetup.connect("me", "pc", on_path=True)
+    got = []
+    monkeypatch.setattr(winsetup, "connect", lambda user, host, on_path: got.append(on_path) or "")
+    for args in (["connect"], ["connect", "--full-path"], ["connect", "--on-path"]):
+        cli.main(args)
+    assert got == [None, False, True]

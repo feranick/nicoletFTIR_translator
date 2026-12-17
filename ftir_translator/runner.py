@@ -51,6 +51,29 @@ def _bench(inst, name, study, prof, folder, stopped) -> dict:
     return inst.set_bench({k: study[k] for k in ("gain", "velocity") if k in study})
 
 
+def with_plot_page(f: Path, name: str, res: dict) -> dict:
+    """A result with "plot": {"title", "unit", "x_label", "series", "meta"?} gets its interactive page (labt's
+    plotpage, 2026.12.17.5) in the study's folder, named in the result as plot_file (relative to the request's folder:
+    get_file serves it to the chat); the data are in the page, not in result.json."""
+    if not isinstance(res, dict) or not isinstance(res.get("plot"), dict):
+        return res
+    from lab_translator import plotpage
+    from . import __version__
+    out = {k: v for k, v in res.items() if k != "plot"}
+    p = res["plot"]
+    meta = {"instrument": "Thermo Nicolet iS5 FTIR", "request": R.request(f).get("id", f.name), "study": name,
+            "written": time.strftime("%Y-%m-%d %H:%M:%S"), **(p.get("meta") or {})}
+    try:
+        plotpage.write(Path(f) / name / "plot.html", p.get("title") or name, p.get("unit") or "",
+                       p.get("x_label") or "", p.get("series") or [], meta, y_label=p.get("y_label") or "",
+                       tool="ftirt " + __version__)
+    except (OSError, ValueError, TypeError) as ex:    # the spectrum stands without its page
+        out["plot_error"] = f"the plot page was not written: {ex}"
+        return out
+    out["plot_file"] = f"{name}/plot.html"
+    return out
+
+
 KIND_RUNNERS = {"background": _collect("background"), "spectrum": _collect("spectrum"),
                 "diagnostics": _diagnostics, "alignment": _alignment, "bench": _bench}
 
@@ -134,7 +157,7 @@ def run(folder) -> dict:
             R.set_state(f, stage="running", study=name, study_index=i + 1)
             t = time.monotonic()
             try:
-                res = KIND_RUNNERS[s["kind"]](inst, name, s, prof, f, stopped)
+                res = with_plot_page(f, name, KIND_RUNNERS[s["kind"]](inst, name, s, prof, f, stopped))
                 R.write_result(f, name, {"complete": True, "seconds": round(time.monotonic() - t, 2), **res})
             except instrument.Stopped as ex:
                 R.write_result(f, name, {"complete": False, "stopped": str(ex),

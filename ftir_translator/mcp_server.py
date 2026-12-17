@@ -46,6 +46,14 @@ Reporting: each value by itself, as returned, under its own name and unit: no li
 no "as expected" or "normal", no step in OMNIC that an answer does not give (every instrument and study_status answer
 repeats this in `reporting`: follow it). An error or a refusal: ftirt's words, as returned; do not guess its cause.
 
+Plot pages: a result's plot_file is an interactive page ftirt wrote of that spectrum (a readout of the nearest point,
+zoom, marks with their differences, peaks above a threshold, the CSV of what is shown). When a result has one, offer
+it; to show it, get_file(request, plot_file) and give the person the page exactly as returned (in the Claude app: an
+artifact of that HTML). Do not draw a plot of these data of your own in its place, and never change the page: not a
+number, a label or its script; the page checks its own data. A spectrum of more points than a page holds shows each
+run of points' minimum and maximum (its meta says so and how many): say so if asked; every point is in the
+spectrum's .csv on the instrument PC.
+
 Results: each spectrum's result says what OMNIC's file holds (title, scans, resolution, format, range) and the
 files written (.spa, .csv); when `reliable` is false, say why (unreliable_because) before using the spectrum, and
 report every `warnings` entry to the person (a flat spectrum: nothing on the crystal?; a background with bands: the
@@ -65,7 +73,7 @@ OMNIC is restarted. Laser verification is not available through ftirt."""
 
 server = _Server("ftirt", instructions=INSTRUCTIONS)
 USER_TOOLS = ("study_format", "validate_studies", "instrument", "run_studies", "study_status", "confirm", "cancel",
-              "jobs")       # what a facility user's session serves (labt.sessions.MCPTools)
+              "jobs", "get_file")       # what a facility user's session serves (labt.sessions.MCPTools)
 
 
 def _errors_said(fn):
@@ -151,6 +159,14 @@ def confirm(request: str, answer: str, question_id: str = "") -> dict:
 def cancel(request: str) -> dict:
     """STOP a request: it stops at once, puts the set-up back and keeps what is done. No question first."""
     return api.cancel(request, by="the chat (cancel)")
+
+
+@tool
+def get_file(request: str, path: str) -> dict:
+    """A file of a request's results, whole, as text: {text, path, kind, bytes}. A plot page (.html: the plot_file a
+    result names), a .csv or a .json, at most 512 KB, only from that request's folder (path as the result gives it).
+    Show a plot page to the person exactly as returned; never redraw it or change it."""
+    return api.get_file(request, path)
 
 
 @tool

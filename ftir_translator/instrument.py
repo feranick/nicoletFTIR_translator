@@ -207,7 +207,9 @@ class FTIR(Instrument):
                 "files": {"spa": spa_path.name, "csv": csv_path.name},
                 "file": {k: h[k] for k in ("title", "points", "x_first", "x_last", "scans", "background_scans",
                                            "resolution", "final_format", "background_time")},
-                "y_range": [round(float(np.min(y)), 6), round(float(np.max(y)), 6)] if len(y) else None}
+                "y_range": [round(float(np.min(y)), 6), round(float(np.max(y)), 6)] if len(y) else None,
+                **({"plot": spectrum_plot(h, name, h["final_format"] or FORMATS[study["format"]],
+                                          {"spa": spa_path.name, "csv": csv_path.name})} if len(y) else {})}
 
     def _background_check(self, o, study: dict, folder: Path, name: str) -> dict:
         """The new background exported and compared with the last clean one (checks.background_change); a clean one
@@ -225,6 +227,8 @@ class FTIR(Instrument):
                 pass                                     # left in the window: harmless
         ref_path = config.background_reference()
         out = {"files": {"spa": path.name}}
+        if len(new["y"]):
+            out["plot"] = spectrum_plot(new, name, "single beam", {"spa": path.name})
         meta = {"title": new["title"], "time": time.time()}
         try:
             b = o.bench(("gain", "high_cutoff", "low_cutoff")).get("values", {})
@@ -574,6 +578,45 @@ def _omnic_title() -> str | None:
         return True
     u.EnumWindows(each, 0)
     return found[0] if found else None
+
+
+PLOT_MAX_POINTS = 4000      # a plot page (and the view window): a few thousand points (labt's plotpage, get_file's 512 KB)
+
+
+def plot_series(x, y, max_points: int = PLOT_MAX_POINTS) -> tuple[list[float], list[float], int]:
+    """(x, y, bin) for a plot page or the view window: every point when there are at most max_points, else each
+    bin's minimum and maximum in x order (bin points per bin), so no band's top or bottom is lost; y to 7 significant
+    digits (the .spa's float32 holds no more). bin 1: every point."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    n = len(y)
+    k = 1 if n <= max_points else int(np.ceil(n / (max_points // 2)))
+    if k == 1:
+        xs, ys = x, y
+    else:
+        m = (n // k) * k
+        yb = y[:m].reshape(-1, k)
+        lo, hi = np.argmin(yb, axis=1), np.argmax(yb, axis=1)
+        rows = np.arange(len(yb))
+        first, second = np.minimum(lo, hi), np.maximum(lo, hi)
+        idx = np.stack([rows * k + first, rows * k + second], axis=1).ravel()
+        if m < n:
+            tail = np.arange(m, n)
+            idx = np.concatenate([idx, [tail[np.argmin(y[tail])], tail[np.argmax(y[tail])]]])
+        idx = np.unique(idx)
+        xs, ys = x[idx], y[idx]
+    return ([round(float(v), 4) for v in xs], [float(f"{v:.7g}") for v in ys], k)
+
+
+def spectrum_plot(h: dict, name: str, unit: str, files: dict) -> dict:
+    """A result's "plot" (the runner writes the page, labt's plotpage): the spectrum OMNIC's file holds."""
+    xs, ys, k = plot_series(h["x"], h["y"])
+    meta = {"title": h["title"], "points in the file": h["points"],
+            "points shown": len(xs) if k == 1 else f"{len(xs)}: each run of {k} points' minimum and maximum",
+            "every point": files.get("csv") or files.get("spa"), "scans": h.get("scans"),
+            "resolution (cm-1)": h.get("resolution"), "background": h.get("background_time")}
+    return {"title": h["title"] or name, "unit": unit, "x_label": "cm-1",
+            "series": [{"name": h["title"] or name, "x": xs, "y": ys}],
+            "meta": {k2: v for k2, v in meta.items() if v is not None}}
 
 
 def bench_state() -> dict:

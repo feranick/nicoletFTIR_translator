@@ -263,6 +263,8 @@ Section "Start menu for every account" SecMenu
   Delete "$SMPROGRAMS\ftirt\ftirt bridge.lnk"            ; 2026.12.11.43-.44: the bridge without a window
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt session.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli session" \
     "$INSTDIR\python\pythonw.exe" 0
+  CreateShortcut "$SMPROGRAMS\ftirt\ftirt view.lnk" "$INSTDIR\python\pythonw.exe" "-m ftir_translator.cli view" \
+    "$INSTDIR\python\pythonw.exe" 0
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt PowerShell.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" \
     '-NoExit -NoLogo -ExecutionPolicy Bypass -File "$INSTDIR\bin\ftirt-shell.ps1"' "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" 0
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt guides.lnk" "$INSTDIR\docs"
@@ -338,7 +340,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The ftirt commands, the session (the bridge in a window; on a facility PC, labt's session for users' chats), the admin page, the MCP server, a private Python with every package (numpy, mcp, labt, Tk), the guides and examples."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "ftirt and ftirt-mcp for every account, also over SSH (the Claude app's entry is then simply ftirt-mcp)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt view (the newest spectrum), ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "ftirt session on the common desktop: every account that logs on to this PC sees it."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecLogin} "ftirt session starts minimized at every log-in, in the desktop where OMNIC runs. Off: start it from the Start menu when needed."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "A facility PC: the firewall lets users' chats reach ftirt session on TCP 8913 (domain and private networks). Off: no one else can pair."

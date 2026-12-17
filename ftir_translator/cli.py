@@ -12,6 +12,8 @@
   ftirt session [--minimized]              the bridge to OMNIC in a window, in OMNIC's desktop session (the
                                            request, STOP, End session); a facility PC: labt's session window
                                            (pairing, the go-ahead), which hosts the same bridge
+  ftirt view [--check]                     the view window: the newest spectrum, beside the session window (labt's;
+                                           viewer.collect() gives the data) | --check: Tk and collect()
   ftirt bridge [start|at-logon|remove]     the bridge in this console (tests, diagnosis); start ftirt session in
                                            this account's desktop now (from SSH too); at each log-in; remove
   ftirt admin [--ssh USER@PC]              the facility's admin page (labt), in this computer's browser
@@ -104,6 +106,16 @@ def cmd_session(a):
     return session.main(minimized=a.minimized, close_after=a.close_after)
 
 
+def cmd_view(a):
+    from lab_translator import viewer as V
+    from . import config, viewer
+    from .runner import LIFE
+    if a.check:
+        return V.check("ftirt", viewer.collect)
+    return V.main("ftirt", viewer.collect, config.home(), title="ftirt view: the FTIR", lifecycle=LIFE,
+                  close_after=a.close_after)
+
+
 def cmd_profile(a):
     from . import profile
     if a.action == "set":
@@ -158,6 +170,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("session", help="the bridge in a window at the PC (a facility PC: labt's session window)")
     p.add_argument("--minimized", action="store_true", help="start minimized (the log-in shortcut)")
     p.add_argument("--close-after", type=float, help="end the session after this many seconds (tests)")
+    p = sub.add_parser("view", help="the view window: the newest spectrum (beside the session window)")
+    p.add_argument("--check", action="store_true", help="Tk and collect(), without a window")
+    p.add_argument("--close-after", type=float, help="close after this many seconds (tests)")
     p = sub.add_parser("connect", help="the Claude app's entry for another computer: ftirt-mcp over SSH")
     p.add_argument("--user", help="the account to log in with over SSH (default this one)")
     p.add_argument("--host", help="this PC's name as the other computer reaches it (default its own name)")
@@ -186,6 +201,8 @@ def main(argv=None) -> int:
             return cmd_bridge(a)
         if a.cmd == "session":
             return cmd_session(a)
+        if a.cmd == "view":
+            return cmd_view(a)
         if a.cmd == "connect":
             return cmd_connect(a)
         if a.cmd == "admin":

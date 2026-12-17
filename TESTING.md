@@ -88,6 +88,14 @@ desktop slowed down while it was open; .48 fixed it (normal with OMNIC open and 
 | E6 | Log in at the PC as the second account (RDP), Start > ftirt > ftirt session; pair a chat on the Mac with the window's line (labt-client) | paired; the window shows "the bridge: in this window" (or "another (pid)" while another account's session serves); a background request's go-ahead answered in the window (Yes); STOP from the window during a collection | a collection: someone at the crystal, or an empty-crystal background |
 | E7 | End session with a request running; then the first account's own SSH entry while the second's session is open | the request runs on and puts OMNIC back; the bridge hosted by the window stops after it; the admin's request refused, naming whose session it is | yes |
 
+## Phase 7: plot pages and the view window (2026.12.17.1, labt 2026.12.17.5)
+
+| # | How | Passes if | Remote |
+|---|---|---|---|
+| G1 | A background and a spectrum from the chat, then "show me the spectrum" | the result names plot_file; the chat fetches it with get_file and shows the page as returned (an artifact), not a plot of its own; the page's readout, zoom, marks and peaks work; its meta names the points shown | yes (the cover) |
+| G2 | Start > ftirt > ftirt view, during and after G1 | the newest spectrum (or background) drawn, its request and study in the heading; while a collection runs, its note says so; a second ftirt view brings the first to the front | yes |
+| G3 | A new chat: "what does the spectrum show?" | it reports values from the result or the page, with no cause or link of its own (the reporting note) | yes |
+
 ## Phase 6: the admin's kinds (2026.12.11.43; planning.md 2.3)
 
 F1-F4 and F6 **passed** 2026-12-11 21:46-22:29 (2026.12.11.48, over RDP, the ATR's cover in place of the crystal;

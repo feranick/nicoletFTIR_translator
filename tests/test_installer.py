@@ -61,6 +61,13 @@ def test_the_guides_link_repository_files_at_this_tag():
     import build_installer as B
     html = B.doc_links_to_repo('<a href="planning.md#x">p</a> <a href="INSTALL.html">i</a>', ver="2026.12.11.43")
     assert "nicoletFTIR_translator/blob/2026.12.11.43/planning.md#x" in html and 'href="INSTALL.html"' in html
+    links = {"tools/read_sops.ps1": "/blob/V/tools/read_sops.ps1", "docs/commands.json#k": "/blob/V/docs/commands.json#k",
+             "./tests/data/x.json": "/blob/V/tests/data/x.json", "examples/": "/tree/V/examples", "./": "/tree/V"}
+    for link, to in links.items():  # labt 2026.12.18.3: every relative link that is not a shipped guide
+        assert B.doc_links_to_repo(f'<a href="{link}">x</a>', ver="V") == f'<a href="{B.REPO}{to}">x</a>', link
+    for link in ("#section", "README.html#a", "INSTALL.md", "https://example.org/a.json", "mailto:x@example.org",
+                 "/abs", "../outside.md"):
+        assert B.doc_links_to_repo(f'<a href="{link}">x</a>', ver="V") == f'<a href="{link}">x</a>', link
 
 
 @pytest.mark.skipif(not shutil.which("makensis"), reason="NSIS not installed here")

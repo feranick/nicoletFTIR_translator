@@ -87,3 +87,19 @@ def test_the_session_is_on_every_accounts_desktop():
     init = nsi[nsi.index("Function .onInit"):]
     assert "SetShellVarContext all" in init[:init.index("FunctionEnd")]
 
+
+def test_the_setups_firewall_lines_are_labts_commands():
+    """labt 2026.12.18.2: the setup's firewall section runs exactly what the admin page shows (tls.firewall_commands,
+    the setup's two Pythons), in order; the uninstaller deletes the rule and the programs' rules."""
+    import re
+    from lab_translator import tls
+    nsi = (ROOT / "installer" / "ftirt.nsi").read_text(encoding="utf-8")
+    sec = nsi[nsi.index('Section "Open port 8913'):]
+    sec = sec[:sec.index("SectionEnd")]
+    lines = re.findall(r"nsExec::ExecToLog '([^']+)'", sec)
+    progs = [r"$INSTDIR\python\pythonw.exe", r"$INSTDIR\python\python.exe"]
+    assert lines == tls.firewall_commands("ftirt session", 8913, progs)
+    un = nsi[nsi.index('Section "Uninstall"'):]
+    for cmd in tls.firewall_commands("ftirt session", 8913, progs)[:3]:
+        assert cmd in un
+

@@ -124,8 +124,12 @@ nothing changes until an admin makes the facility folder.
 6. **Your own SSH entry** (`ftirt-mcp`) stays the admin's way in. While someone else has a session its requests are
    refused, saying whose session it is: end it from the admin page first if you need the FTIR.
 
-The installer opens TCP port 8913 in Windows' firewall for the users' chats (domain and private networks); a
-university network may also need it open between the users' computers and the PC.
+The installer opens TCP port 8913 in Windows' firewall for the users' chats, on every network (domain, private and
+public: Windows may call the PC's network Public) and for the setup's own Python only (`pythonw.exe` for the shortcuts,
+`python.exe` for `ftirt session` in its shell); it first deletes earlier inbound rules for those two programs, among
+them the block rule Windows adds when its own question about them is cancelled (labt 2026.12.18.2). The admin page's
+*For users* says what still stops users' chats, if anything, and the commands that fix it. A university network may
+also need the port open between the users' computers and the PC.
 
 ## Building the installer
 

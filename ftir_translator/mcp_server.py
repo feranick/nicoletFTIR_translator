@@ -12,7 +12,7 @@ import argparse
 import functools
 import inspect
 
-from . import api
+from . import __version__, api
 
 try:  # MCP Python SDK 2.x
     from mcp.server.mcpserver import MCPServer as _Server
@@ -71,7 +71,11 @@ and that the next background shows the signal after it. A STOPPED alignment may 
 say so; collections are then refused until a full alignment has run. bench sets gain and/or velocity, read back; say that the settings stay until
 OMNIC is restarted. Laser verification is not available through ftirt."""
 
-server = _Server("ftirt", instructions=INSTRUCTIONS)
+try:  # serverInfo.version: ftirt's own (labt 2026.12.18.1's template, duettat: it was "")
+    server = _Server("ftirt", instructions=INSTRUCTIONS, version=__version__)
+except TypeError:  # SDK 1.x: FastMCP takes no version; its low-level server does (else it gives mcp's own)
+    server = _Server("ftirt", instructions=INSTRUCTIONS)
+    server._mcp_server.version = __version__
 USER_TOOLS = ("study_format", "validate_studies", "instrument", "run_studies", "study_status", "confirm", "cancel",
               "jobs", "get_file")       # what a facility user's session serves (labt.sessions.MCPTools)
 

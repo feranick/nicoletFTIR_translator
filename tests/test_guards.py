@@ -50,3 +50,29 @@ def test_tables_stay_whole_series_are_cut(monkeypatch, chat_answers):
     assert len(out["results"]["d"]["values"]) == 30
     assert out["compacted"] == {"results.d.values": {"shown": 30, "of": 500}}
 
+
+
+def test_the_mcp_server_reports_its_version():
+    """labt 2026.12.18.1 (duettat): serverInfo.version was "" (SDK 2.x's default). The answer to initialize, over
+    stdio as the Claude app starts it, names ftirt's own __version__."""
+    import json
+    import threading
+    import pytest
+    pytest.importorskip("mcp")
+    import ftir_translator
+    p = subprocess.Popen([sys.executable, "-c", "from ftir_translator.mcp_server import server; server.run()"],
+                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         text=True, encoding="utf-8")
+    timer = threading.Timer(60, p.kill)        # cancelled below: a live Timer keeps pytest's process up 60 s
+    timer.start()
+    try:
+        p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}})
+            + "\n")
+        p.stdin.flush()
+        info = json.loads(p.stdout.readline())["result"]["serverInfo"]
+    finally:
+        timer.cancel()
+        p.kill()
+        p.wait()
+    assert info["name"] == "ftirt" and info["version"] == ftir_translator.__version__

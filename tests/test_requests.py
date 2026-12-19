@@ -26,10 +26,17 @@ def sim():
 
 
 def answer_each(req, answers):
-    """Answers each go-ahead in turn (the person's answers, given in the chat where the profile allows it)."""
+    """Answers each go-ahead in turn (the person's answers, given in the chat where the profile allows it). A request
+    that ends without asking, or a wait that runs out, fails with the request's state: "timed out" alone said nothing
+    (Windows CI, 2026-12-19, test_bridge)."""
     last = None
-    for a in answers:
-        q = until(asked(req, last))
+    for i, a in enumerate(answers):
+        try:
+            q = until(lambda: asked(req, last)() or ended(req)())
+        except AssertionError:
+            raise AssertionError(f"no go-ahead {i + 1} of {len(answers)} within the wait; the request now: "
+                                 f"{api.study_status(req)}") from None
+        assert "question_id" in q, f"the request ended before go-ahead {i + 1} of {len(answers)}: {q}"
         assert api.confirm(req, a, q["question_id"])["ok"]
         last = q["question_id"]
 

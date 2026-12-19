@@ -65,7 +65,8 @@ def test_the_mcp_server_reports_its_version():
                           "from ftir_translator.mcp_server import server; server.run()"],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                          text=True, encoding="utf-8")
-    timer = threading.Timer(60, p.kill)        # cancelled below: a live Timer keeps pytest's process up 60 s
+    timer = threading.Timer(60, p.kill)        # a hung server ends; a daemon, cancelled below: pytest exits at once
+    timer.daemon = True                        # (labt 2026.12.19.3: the template's waited 60 s at exit)
     timer.start()
     try:
         p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {

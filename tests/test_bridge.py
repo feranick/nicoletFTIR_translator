@@ -31,7 +31,7 @@ def test_status_and_a_request_through_the_bridge(bridged, chat_answers):
     st = until(ended(r["request"]))
     assert st["state"] == "finished" and st["results"]["film"]["reliable"], st
     assert st["restored"]["preview"] is True
-    log = (b.dir / "bridge.log").read_text()
+    log = (b.dir / "bridge.log").read_text(encoding="utf-8")
     for verb in ("status", "apply", "start", "busy", "export"):
         assert f" {verb} ok " in log, verb
     b.heartbeat()
@@ -46,7 +46,7 @@ def test_stop_through_the_bridge(bridged, chat_answers, monkeypatch):
     until(lambda: sim.omnic().busy())
     assert api.cancel(r["request"], by="test")["ok"]
     st = until(ended(r["request"]), timeout=10)
-    assert st["state"] == "stopped" and not sim.omnic().busy() and " stop ok " in (b.dir / "bridge.log").read_text()
+    assert st["state"] == "stopped" and not sim.omnic().busy() and " stop ok " in (b.dir / "bridge.log").read_text(encoding="utf-8")
 
 
 def test_the_bridge_starts_omnic(bridged, chat_answers):
@@ -55,7 +55,7 @@ def test_the_bridge_starts_omnic(bridged, chat_answers):
     r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
     answer_each(r["request"], ["yes"])
     assert until(ended(r["request"]))["state"] == "finished"
-    assert " launch ok " in (b.dir / "bridge.log").read_text() and sim.omnic().p.running()
+    assert " launch ok " in (b.dir / "bridge.log").read_text(encoding="utf-8") and sim.omnic().p.running()
 
 
 def test_a_refusal_in_omnic_comes_back_as_its_reason(bridged, chat_answers):

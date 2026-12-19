@@ -16,7 +16,7 @@ def test_the_mcp_server_starts_without_omnic_or_numpy():
             "ftir_translator.facility, ftir_translator.facility_session, ftir_translator.cli; "
             "print(sorted(m for m in ('ftir_translator.instrument', 'ftir_translator.spa', 'numpy') "
             "if m in sys.modules))")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "[]", out.stdout
 
@@ -76,3 +76,20 @@ def test_the_mcp_server_reports_its_version():
         p.kill()
         p.wait()
     assert info["name"] == "ftirt" and info["version"] == ftir_translator.__version__
+
+
+def test_unreachable_instrument_does_not_ask_for_dialogs(monkeypatch):
+    """labt 2026.12.18.4: when status() says OMNIC is not reachable, api.instrument() asks for no dialogs (an extra
+    round trip to a program that is not answering)."""
+    from ftir_translator import instrument
+
+    class Stub:
+        def status(self):
+            return {"reachable": False, "why": "OMNIC is not running"}
+
+        def dialogs(self):
+            raise AssertionError("dialogs() called while unreachable")
+    monkeypatch.setattr(instrument, "connect", lambda: Stub())
+    out = api.instrument()
+    assert out["ok"] and out["instrument"]["reachable"] is False and not out.get("warnings")
+

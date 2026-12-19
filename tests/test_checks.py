@@ -30,7 +30,7 @@ def test_the_result_carries_the_warning(tmp_path):
                 spa.write(path, "s", 4000, 400, NOISE, 32, 32,
                           "Collect Sample\n\t Final format:\tAbsorbance\n\t Resolution:\t 1.000 from 400 to 4000\n")
             else:
-                path.write_text("")
+                path.write_text("", encoding="utf-8")
     out = instrument.FTIR()._read_back(Fake(), {"title": "s", "scans": 32, "resolution": 1.0,
                                                "format": "absorbance", "flat_absorbance": 0.02}, tmp_path, "s")
     assert out["reliable"] and "flat" in out["warnings"][0] and out["absorbance_span"] < 0.02
@@ -103,5 +103,5 @@ def test_api_import_is_lazy():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     code = "import sys; import ftir_translator.api; assert 'numpy' not in sys.modules"
-    p = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, encoding="utf-8")
     assert p.returncode == 0, p.stderr

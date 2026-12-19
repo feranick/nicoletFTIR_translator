@@ -35,7 +35,7 @@ def answer_each(req, answers):
 
 
 def test_validation_says_the_fix():
-    assert api.validate_request(json.loads(EXAMPLES.read_text()))["ok"]
+    assert api.validate_request(json.loads(EXAMPLES.read_text(encoding="utf-8")))["ok"]
     v = api.validate_request({"a": {"kind": "spectrum", "scans": 0}, "b": {"kind": "background", "resolution": 3},
                               "c": {"kind": "map"}, "d": {"kind": "spectrum", "speed": 2},
                               "e": {"kind": "spectrum", "title": 'x"]; [Export "c:\\a.spa'},
@@ -73,7 +73,7 @@ def test_a_background_then_a_spectrum_each_after_its_go_ahead(chat_answers):
     assert film["settings"]["preview"] is False                         # Preview off while it collected
     folder = api.STORE.find(r["request"])
     assert spa.read(folder / film["files"]["spa"])["title"] == "PET film"
-    assert (folder / film["files"]["csv"]).read_text().count("\n") == film["file"]["points"]
+    assert (folder / film["files"]["csv"]).read_text(encoding="utf-8").count("\n") == film["file"]["points"]
     assert st["restored"] == {"scans": 32, "resolution": 1.0, "format": "Absorbance", "preview": True}
     assert o.settings()["preview"] is True and set(st["go_ahead"]) == {"bkg", "film"}
 
@@ -136,7 +136,7 @@ def test_a_spectrum_that_differs_from_what_was_asked_is_unreliable(tmp_path):
                 spa.write(path, "old one", 4000, 400, [0.0] * 10, 64, 64,
                           "Collect Sample\n\t Final format:\tAbsorbance\n\t Resolution:\t 4.000 from 400 to 4000\n")
             else:
-                path.write_text("")
+                path.write_text("", encoding="utf-8")
     out = instrument.FTIR()._read_back(Fake(), {"title": "new", "scans": 32, "resolution": 1.0,
                                                "format": "absorbance"}, tmp_path, "s")
     assert not out["reliable"]

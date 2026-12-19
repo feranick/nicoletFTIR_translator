@@ -146,7 +146,7 @@ def test_the_admin_kinds_through_the_bridge(chat_answers, monkeypatch):
         assert st["state"] == "finished", st
         assert st["results"]["d"]["bench"]["values"]["velocity"] == pytest.approx(0.4747)
         assert st["results"]["b"]["bench"]["gain"]["read"] == 4.0 and st["results"]["a"]["aligned"]
-        log = (b.dir / "bridge.log").read_text()
+        log = (b.dir / "bridge.log").read_text(encoding="utf-8")
         for verb in ("bench", "set_bench", "autotune", "result_current"):
             assert f" {verb} ok " in log, verb
     finally:

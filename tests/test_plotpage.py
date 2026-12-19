@@ -53,3 +53,18 @@ def test_get_file_only_this_accounts_requests(chat_answers, monkeypatch):
     monkeypatch.setattr(api, "current_user", lambda: "someone-else")
     out = api.get_file(r["request"], "d/result.json")
     assert not out["ok"] and "another account's" in out["errors"][0]
+
+
+def test_a_plot_page_error_keeps_the_study_result(chat_answers, monkeypatch):
+    """labt 2026.12.18.7: a page that cannot be written leaves the acquired spectrum's result whole, with plot_error."""
+    def broken(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(plotpage, "write", broken)
+    r = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    st = until(ended(r["request"]))
+    res = st["results"]["bkg"]
+    assert st["state"] == "finished" and res["complete"], st
+    assert "plot_file" not in res and "plot" not in res and res["files"]["spa"]
+    assert res["plot_error"] == "the plot page was not written: disk full"
+

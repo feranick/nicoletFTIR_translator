@@ -20,7 +20,7 @@ def test_ftirt_connect_prints_and_writes_the_entry_and_its_check(tmp_path, monke
     monkeypatch.setattr(config, "home", lambda: tmp_path)
     assert cli.main(["connect", "--user", "me", "--host", "pc"]) == 0
     out = capsys.readouterr().out
-    text = (tmp_path / "connect.txt").read_text()
+    text = (tmp_path / "connect.txt").read_text(encoding="utf-8")
     assert text.strip() in out and "ftirt bridge start" in text
     entry = json.loads(text[text.index('{\n  "mcpServers"'):])["mcpServers"]["ftirt"]
     assert entry["args"][6] == "me@pc" and entry["args"][7].endswith("-m ftir_translator.mcp_server")

@@ -24,9 +24,9 @@ def test_install_writes_the_entry_with_ftirt_mcp_on_the_path(tmp_path, monkeypat
     code = winsetup.install(py, tmp_path / "bin", on_path=True, compile_=False, log=log)
     assert code in (0, 2)                                    # 2: a warning (no Tk, no OMNIC here)
     assert added == [(tmp_path / "bin", True)]               # every account's PATH
-    text = (tmp_path / "connect.txt").read_text()
+    text = (tmp_path / "connect.txt").read_text(encoding="utf-8")
     assert '"ftirt-mcp"' in text and "Start > ftirt > ftirt session" in text
-    log_text = (tmp_path / "install.log").read_text()
+    log_text = (tmp_path / "install.log").read_text(encoding="utf-8")
     assert "the MCP server loads" in log_text
     # the release workflow's check (installer job), when Tk loads: its line must match (2026.12.11.46 did not)
     import re
@@ -38,7 +38,7 @@ def test_without_the_path_the_entry_names_the_python(tmp_path, monkeypatch):
     monkeypatch.setattr(W, "add_to_path", lambda *a, **k: pytest.fail("PATH changed unasked"))
     py = tmp_path / "python" / "pythonw.exe"
     winsetup.install(py, tmp_path / "bin", on_path=False, compile_=False, log=W.Log(None))
-    text = (tmp_path / "connect.txt").read_text()
+    text = (tmp_path / "connect.txt").read_text(encoding="utf-8")
     assert "python.exe -m ftir_translator.mcp_server" in text and "pythonw" not in text
 
 
@@ -46,7 +46,7 @@ def test_an_update_in_progress_ends_ftirt_at_once(tmp_path, monkeypatch):
     """ftirt-installing beside the Python's folder: importing the package ends the process (exit 75)."""
     (tmp_path / "python").mkdir()
     marker = tmp_path / "ftirt-installing"
-    marker.write_text("x")
+    marker.write_text("x", encoding="utf-8")
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "python"))
     import ftir_translator
     with pytest.raises(SystemExit) as e:
@@ -65,8 +65,8 @@ def test_the_guides_link_repository_files_at_this_tag():
              "./tests/data/x.json": "/blob/V/tests/data/x.json", "examples/": "/tree/V/examples", "./": "/tree/V"}
     for link, to in links.items():  # labt 2026.12.18.3: every relative link that is not a shipped guide
         assert B.doc_links_to_repo(f'<a href="{link}">x</a>', ver="V") == f'<a href="{B.REPO}{to}">x</a>', link
-    for link in ("#section", "README.html#a", "INSTALL.md", "https://example.org/a.json", "mailto:x@example.org",
-                 "/abs", "../outside.md"):
+    for link in ("#section", "README.html#a", "./README.html#a", "INSTALL.md", "./INSTALL.md",
+                 "https://example.org/a.json", "mailto:x@example.org", "/abs", "../outside.md"):
         assert B.doc_links_to_repo(f'<a href="{link}">x</a>', ver="V") == f'<a href="{link}">x</a>', link
 
 
@@ -76,12 +76,12 @@ def test_the_nsis_script_compiles(tmp_path):
     for d in ("python", "bin", "docs", "examples"):
         (st / d).mkdir(parents=True)
     for f in ("python/python.exe", "python/pythonw.exe", "docs/INSTALL.html"):
-        (st / f).write_text("")
+        (st / f).write_text("", encoding="utf-8")
     for f in (ROOT / "installer" / "bin").iterdir():
         shutil.copy2(f, st / "bin" / f.name)
     out = tmp_path / "ftirt-setup-test.exe"
     p = subprocess.run(["makensis", "-V2", "-WX", "-DVERSION=2026.12.11.43", f"-DSTAGE={st}", f"-DOUTFILE={out}",
-                        str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True)
+                        str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True, encoding="utf-8")
     assert p.returncode == 0, p.stdout + p.stderr
     assert out.stat().st_size > 50_000
 
@@ -89,7 +89,7 @@ def test_the_nsis_script_compiles(tmp_path):
 def test_the_session_is_on_every_accounts_desktop():
     """labt 2026.12.15.4's template: the session on the common desktop, removed by the uninstaller; $DESKTOP is the
     common one because .onInit sets SetShellVarContext all."""
-    nsi = (ROOT / "installer" / "ftirt.nsi").read_text()
+    nsi = (ROOT / "installer" / "ftirt.nsi").read_text(encoding="utf-8")
     assert 'CreateShortcut "$DESKTOP\\ftirt session.lnk"' in nsi and 'Delete "$DESKTOP\\ftirt session.lnk"' in nsi
     init = nsi[nsi.index("Function .onInit"):]
     assert "SetShellVarContext all" in init[:init.index("FunctionEnd")]

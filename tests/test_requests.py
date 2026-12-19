@@ -307,8 +307,40 @@ def test_backgrounds_read_by_the_check_leave_omnics_window(chat_answers):
     r = api.run_studies({"b1": {"kind": "background"}, "b2": {"kind": "background"},
                          "s": {"kind": "spectrum", "title": "kept"}}, wait_s=0, inline=True)
     answer_each(r["request"], ["yes", "yes", "yes"])
-    assert until(ended(r["request"]))["state"] == "finished"
+    st = until(ended(r["request"]))
+    assert st["state"] == "finished", st
     assert instrument.Simulated().omnic().p._state()["window"] == ["kept"]
+
+
+def test_a_held_background_file_is_written_again_and_never_fails_the_request(chat_answers, monkeypatch):
+    """Windows CI, 2026-12-19: this file's test above ended "failed". ftirt replaced the kept background with a bare
+    os.replace, which Windows refuses while another process (an antivirus scan, the indexer) holds the file. Now
+    labt's store writes it and tries again; and a background that cannot be kept at all leaves its study complete."""
+    import os
+    from lab_translator import store
+    real, held = os.replace, []
+
+    def replace_once_held(src, dst):
+        if Path(dst).suffix == ".spa" and not held:
+            held.append(dst)
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+        return real(src, dst)
+    monkeypatch.setattr(store.os, "replace", replace_once_held)
+    r = api.run_studies({"b": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    st = until(ended(r["request"]))
+    assert st["state"] == "finished" and held, st
+    assert config.background_last().exists() and "not done" not in st["results"]["b"]["background_check"]
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(instrument, "_put_background", full)
+    r = api.run_studies({"b": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r["request"], ["yes"])
+    st = until(ended(r["request"]))
+    res = st["results"]["b"]
+    assert st["state"] == "finished" and res["complete"] and res["files"]["spa"], st
+    assert res["background_check"].startswith("not done: the background could not be kept") and "plot_file" in res
 
 
 def test_every_study_a_stop_kept_from_starting_has_a_result(chat_answers):
@@ -350,3 +382,11 @@ def test_every_instrument_and_status_answer_carries_the_reporting_note(chat_answ
     r = api.run_studies({"d": {"kind": "diagnostics"}}, wait_s=0, inline=True)
     st = until(ended(r["request"]))
     assert st["reporting"] == note
+
+
+def test_null_title_still_validates_spectrum_name_against_dde_injection():
+    """Explicit title: null on a spectrum falls back to the study's name in resolved(), so name must still pass TITLE."""
+    v = api.validate_request({'x"]; [StopCollect]': {"kind": "spectrum", "title": None}})
+    assert not v["ok"] and any("without quotes, brackets, semicolons" in e for e in v["errors"]), v
+    assert api.validate_request({"good_name": {"kind": "spectrum", "title": None}})["ok"]
+    assert api.validate_request({"good_bkg": {"kind": "background", "title": None}})["ok"]

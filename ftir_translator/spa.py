@@ -49,13 +49,17 @@ def read(path) -> dict:
     keys = _keys(b)
     if 2 not in keys or 3 not in keys:
         raise ValueError(f"{Path(path).name} has no spectrum (keys {sorted(keys)})")
-    h, _ = keys[2]
+    h, hsize = keys[2]
+    if hsize < 56 or h + 56 > len(b):
+        raise ValueError(f"{Path(path).name} has a truncated spectral header ({hsize} bytes)")
     n = struct.unpack("<I", b[h + 4:h + 8])[0]
     x0, x1 = struct.unpack("<ff", b[h + 16:h + 24])
     scans = struct.unpack("<I", b[h + 36:h + 40])[0]
     bkg = struct.unpack("<I", b[h + 52:h + 56])[0]
     d, size = keys[3]
-    y = np.frombuffer(b[d:d + min(size, 4 * n)], dtype="<f4").astype(float)
+    if size < 4 * n:
+        raise ValueError(f"{Path(path).name} has truncated spectrum data ({size} bytes for {n} points)")
+    y = np.frombuffer(b[d:d + 4 * n], dtype="<f4").astype(float)
     hist = ""
     if 27 in keys:
         o, s = keys[27]

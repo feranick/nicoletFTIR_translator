@@ -87,6 +87,26 @@ def test_spa_write_with_interferogram_has_zero_terminator(tmp_path):
     assert title == "bkg" and len(ifg) == 8
 
 
+def test_spa_read_rejects_truncated_header_and_data(tmp_path):
+    import struct
+    import pytest
+    p = tmp_path / "good.spa"
+    spa.write(p, "s", 4000.0, 400.0, np.ones(16), 4, 4, "hist")
+    raw = bytearray(p.read_bytes())
+
+    bad_data = bytearray(raw)
+    struct.pack_into("<I", bad_data, spa.TABLE + 16 * 2 + 6, 8)     # key 3: 8 bytes instead of 16 * 4
+    (tmp_path / "short_data.spa").write_bytes(bad_data)
+    with pytest.raises(ValueError, match="truncated spectrum data"):
+        spa.read(tmp_path / "short_data.spa")
+
+    bad_head = bytearray(raw)
+    struct.pack_into("<I", bad_head, spa.TABLE + 6, 20)             # key 2: 20 bytes (< 56)
+    (tmp_path / "short_head.spa").write_bytes(bad_head)
+    with pytest.raises(ValueError, match="truncated spectral header"):
+        spa.read(tmp_path / "short_head.spa")
+
+
 def test_bench_keys_reads_only_requested_items(tmp_path):
     from ftir_translator.omnic import Omnic, SimPort
     seen = []

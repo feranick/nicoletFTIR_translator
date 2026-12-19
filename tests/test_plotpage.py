@@ -68,3 +68,82 @@ def test_a_plot_page_error_keeps_the_study_result(chat_answers, monkeypatch):
     assert "plot_file" not in res and "plot" not in res and res["files"]["spa"]
     assert res["plot_error"] == "the plot page was not written: disk full"
 
+
+def test_descending_spectrum_peaks_and_nearest(chat_answers):
+    """labt 2026.12.18.4: OMNIC's descending wavenumbers (4000 -> 400 cm-1) find peaks and nearest points."""
+    r = api.run_studies({"bkg": {"kind": "background"}, "s": {"kind": "spectrum", "title": "film"}},
+                        order=["bkg", "s"], wait_s=0, inline=True)
+    answer_each(r["request"], ["yes", "yes"])
+    assert until(ended(r["request"]))["state"] == "finished"
+    d = viewer.collect()
+    ser = V.series_of(d)
+    assert ser[0]["x"][0] > ser[0]["x"][-1]
+    view = V.full_view(ser)
+    pks = V.peaks(ser, 0.25, view)
+    assert pks and abs(pks[0]["x"] - 1730.0) < 5.0 and pks[0]["y"] > 0.45
+    assert any(abs(k["x"] - 1170.0) < 5.0 for k in pks) and any(abs(k["x"] - 2917.0) < 5.0 for k in pks)
+    j = V.nearest(ser[0], 1730.0)
+    assert abs(ser[0]["x"][j] - 1730.0) < 5.0
+
+
+def test_viewer_caches_spa_and_reports_background_and_running(chat_answers, monkeypatch):
+    """viewer.collect() reads studies.json (live-collecting note and background's 'single beam' unit) and caches
+    parsed .spa files and unchanged results across idle polls."""
+    from pathlib import Path
+    from ftir_translator import spa
+
+    calls = []
+    real_read = spa.read
+
+    def counting_read(path):
+        calls.append(Path(path).name)
+        return real_read(path)
+
+    monkeypatch.setattr(spa, "read", counting_read)
+
+    # Running collection before any .spa exists: live note reported and cached while unchanged
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "20")
+    r0 = api.run_studies({"b0": {"kind": "background", "scans": 128}}, wait_s=0, inline=True)
+    answer_each(r0["request"], ["yes"])
+    until(lambda: api.study_status(r0["request"]).get("stage") == "running")
+    calls.clear()
+    d0 = viewer.collect()
+    assert d0["series"] == [] and f"{r0['request']}: collecting b0" in d0["note"]
+    assert viewer.collect() is d0 and calls == []
+    api.cancel(r0["request"])
+    until(ended(r0["request"]))
+
+    # Completed background: unit is 'single beam', parsed once, idle poll returns exact cached dict
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "1000")
+    r1 = api.run_studies({"bkg": {"kind": "background"}}, wait_s=0, inline=True)
+    answer_each(r1["request"], ["yes"])
+    assert until(ended(r1["request"]))["state"] == "finished"
+    calls.clear()
+    d1 = viewer.collect()
+    assert d1["unit"] == "single beam" and calls == ["bkg.spa"]
+    assert viewer.collect() is d1 and calls == ["bkg.spa"]
+
+    # Running spectrum while prior background exists: note updates without re-reading bkg.spa
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "20")
+    r2 = api.run_studies({"s": {"kind": "spectrum", "scans": 128}}, wait_s=0, inline=True)
+    answer_each(r2["request"], ["yes"])
+    until(lambda: api.study_status(r2["request"]).get("stage") == "running")
+    calls.clear()
+    d2 = viewer.collect()
+    assert d2 is not d1 and f"{r2['request']}: collecting s" in d2["note"] and calls == []
+    api.cancel(r2["request"])
+    until(ended(r2["request"]))
+    calls.clear()
+    d3 = viewer.collect()
+    assert "collecting s" not in d3["note"] and calls == []
+
+    # New spectrum finishes: cache invalidates and reads the new .spa once
+    monkeypatch.setenv("FTIRT_SIM_SPEED", "1000")
+    r3 = api.run_studies({"s2": {"kind": "spectrum", "title": "film"}}, wait_s=0, inline=True)
+    answer_each(r3["request"], ["yes"])
+    assert until(ended(r3["request"]))["state"] == "finished"
+    calls.clear()
+    d4 = viewer.collect()
+    assert d4["title"] == "film" and d4["unit"] == "Absorbance" and calls == ["s2.spa"]
+    assert viewer.collect() is d4 and calls == ["s2.spa"]
+

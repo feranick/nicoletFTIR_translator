@@ -229,6 +229,15 @@ class FTIR(Instrument):
         out = {"files": {"spa": path.name}}
         if len(new["y"]):
             out["plot"] = spectrum_plot(new, name, "single beam", {"spa": path.name})
+        try:
+            return self._keep_background(o, study, path, new, ref_path, out)
+        except OSError as ex:   # the spectrum stands; only the next check loses its comparison (Windows: a file held)
+            out["background_check"] = f"not done: the background could not be kept for the next check ({ex})"
+            return out
+
+    def _keep_background(self, o, study: dict, path: Path, new: dict, ref_path: Path, out: dict) -> dict:
+        """The new background kept as the last one and, when clean, as the reference (_background_check's second
+        half: its files written through labt's store, which retries while Windows lets a reader hold the old one)."""
         meta = {"title": new["title"], "time": time.time()}
         try:
             b = o.bench(("gain", "high_cutoff", "low_cutoff")).get("values", {})
@@ -634,10 +643,9 @@ def set_bench_state(**kw) -> dict:
 
 
 def _put_background(dest: Path, src: Path, meta: dict) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(f"{dest.name}.{os.getpid()}.tmp")
-    tmp.write_bytes(Path(src).read_bytes())
-    os.replace(tmp, dest)
+    """Atomic, through labt's store: retried while Windows lets another process (an antivirus scan, the indexer, a
+    reader) hold the file being replaced; a bare os.replace failed the whole request (Windows CI, 2026-12-19)."""
+    store.write_bytes(dest, Path(src).read_bytes())
     store.write_json(dest.with_suffix(".json"), meta)
 
 

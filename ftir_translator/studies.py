@@ -150,7 +150,7 @@ def check(name: str, study, prof: dict) -> list[str]:
             float(r) not in [float(x) for x in c["resolutions"]]:
         errors.append(f"{name}: resolution {r!r}: one of {', '.join(f'{float(x):g}' for x in c['resolutions'])} "
                       "cm-1 (the profile's resolutions)")
-    title = study.get("title", name if k == "spectrum" else None)
+    title = study.get("title") if study.get("title") is not None else (name if k == "spectrum" else None)
     if title is not None and not (isinstance(title, str) and TITLE.fullmatch(title)):
         errors.append(f"{name}: title {title!r}: up to 100 characters, without quotes, brackets, semicolons or line "
                       "breaks" + (" (a spectrum's title is the study's name unless given)" if k == "spectrum" else ""))

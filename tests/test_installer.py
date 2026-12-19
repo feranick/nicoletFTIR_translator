@@ -81,7 +81,8 @@ def test_the_nsis_script_compiles(tmp_path):
         shutil.copy2(f, st / "bin" / f.name)
     out = tmp_path / "ftirt-setup-test.exe"
     p = subprocess.run(["makensis", "-V2", "-WX", "-DVERSION=2026.12.11.43", f"-DSTAGE={st}", f"-DOUTFILE={out}",
-                        str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True, encoding="utf-8")
+                        str(ROOT / "installer" / "ftirt.nsi")], capture_output=True, text=True,
+                       encoding="locale", errors="replace")   # makensis writes in the system's own encoding
     assert p.returncode == 0, p.stdout + p.stderr
     assert out.stat().st_size > 50_000
 

@@ -103,5 +103,6 @@ def test_api_import_is_lazy():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     code = "import sys; import ftir_translator.api; assert 'numpy' not in sys.modules"
-    p = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=root, capture_output=True, text=True,
+                       encoding="utf-8")                   # UTF-8 both ends (labt 2026.12.19.2)
     assert p.returncode == 0, p.stderr

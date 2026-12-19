@@ -16,7 +16,8 @@ def test_the_mcp_server_starts_without_omnic_or_numpy():
             "ftir_translator.facility, ftir_translator.facility_session, ftir_translator.cli; "
             "print(sorted(m for m in ('ftir_translator.instrument', 'ftir_translator.spa', 'numpy') "
             "if m in sys.modules))")
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    out = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True,  # UTF-8 both ends
+                         encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "[]", out.stdout
 
@@ -60,7 +61,8 @@ def test_the_mcp_server_reports_its_version():
     import pytest
     pytest.importorskip("mcp")
     import ftir_translator
-    p = subprocess.Popen([sys.executable, "-c", "from ftir_translator.mcp_server import server; server.run()"],
+    p = subprocess.Popen([sys.executable, "-X", "utf8", "-c",
+                          "from ftir_translator.mcp_server import server; server.run()"],
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                          text=True, encoding="utf-8")
     timer = threading.Timer(60, p.kill)        # cancelled below: a live Timer keeps pytest's process up 60 s
@@ -75,6 +77,8 @@ def test_the_mcp_server_reports_its_version():
         timer.cancel()
         p.kill()
         p.wait()
+        p.stdin.close()                         # no pipe left to the garbage collector (ResourceWarning)
+        p.stdout.close()
     assert info["name"] == "ftirt" and info["version"] == ftir_translator.__version__
 
 

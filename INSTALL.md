@@ -20,7 +20,7 @@ network: it carries its own Python with every package (numpy, the MCP SDK, labt,
 4. **Choose** (all but the last are on):
    - *Add ftirt to every account's PATH*: `ftirt` and `ftirt-mcp` in every terminal and over SSH;
    - *Start menu for every account*: **ftirt session**, **ftirt PowerShell**, the guides, *Connect from another
-     computer*; *ftirt admin page* and *Uninstall* for administrators only;
+     computer*; *ftirt admin page*, *ftirt guide for administrators* and *Uninstall* for administrators only;
    - *Session on every account's desktop*: **ftirt session** on the common desktop (Public Desktop), for every
      account that logs on;
    - *Start the session at log-in (every account)*: off by default. On, ftirt session starts minimized at each
@@ -71,7 +71,8 @@ setup (above).
 
 On the PC: *Settings > System > Optional features > OpenSSH Server*, started and set to Automatic; your Mac's public
 key in `C:\Users\<user>\.ssh\authorized_keys` (for an administrator account:
-`C:\ProgramData\ssh\administrators_authorized_keys`). Then the entry from `connect.txt` goes in the Claude app's MCP
+`C:\ProgramData\ssh\administrators_authorized_keys`; step by step: the [administrator's guide](https://github.com/feranick/lab_translator/blob/main/lab_translator/guides/ADMIN_GUIDE.md),
+section 5, installed beside this guide as ADMIN_GUIDE.html). Then the entry from `connect.txt` goes in the Claude app's MCP
 settings on the Mac (*Settings > Developer > Edit Config*), beside the others:
 
 ```json
@@ -130,6 +131,10 @@ public: Windows may call the PC's network Public) and for the setup's own Python
 them the block rule Windows adds when its own question about them is cancelled (labt 2026.12.18.2). The admin page's
 *For users* says what still stops users' chats, if anything, and the commands that fix it. A university network may
 also need the port open between the users' computers and the PC.
+
+The [administrator's guide](https://github.com/feranick/lab_translator/blob/main/lab_translator/guides/ADMIN_GUIDE.md) (*Start > ftirt > ftirt guide for administrators*) has the rest:
+the admin page, users' accounts and limits, the certificate (its end date and when to renew it, labt 2026.12.19.5),
+SSH.
 
 ## Building the installer
 

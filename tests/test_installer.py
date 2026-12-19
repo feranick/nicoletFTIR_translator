@@ -56,6 +56,23 @@ def test_an_update_in_progress_ends_ftirt_at_once(tmp_path, monkeypatch):
     importlib.reload(ftir_translator)
 
 
+def test_labt_s_guides_travel_with_the_setup(tmp_path):
+    """labt 2026.12.19.4: the administrator's guide (labt's lab_translator/guides) goes in the setup beside ftirt's
+    guides, with ftirt's name, prefix and port; the Start menu has it for administrators."""
+    sys.path.insert(0, str(ROOT / "installer"))
+    import build_installer as B
+    (tmp_path / "ADMIN_GUIDE.md").write_text("# Admin\n<!-- labt only: x -->\n`<tool>` names any\n<!-- /labt only -->\n"
+                                             "`<tool> admin` `<PREFIX>_FACILITY` port `<port>`\n", encoding="utf-8")
+    src = dict(B.guide_sources(tmp_path))
+    assert list(src)[:len(B.DOCS)] == list(B.DOCS) and "ADMIN_GUIDE.md" in src
+    assert src["ADMIN_GUIDE.md"] == "# Admin\n`ftirt admin` `FTIRT_FACILITY` port `8913`\n"
+    assert "ADMIN_GUIDE.md" not in dict(B.guide_sources(tmp_path / "none"))      # an older labt: left out
+    assert B.doc_links_to_repo('<a href="ADMIN_GUIDE.html#x">a</a>', ver="V") == '<a href="ADMIN_GUIDE.html#x">a</a>'
+    assert "ADMIN_GUIDE.md" in dict(B.guide_sources())                           # the pinned labt has it
+    nsi = (ROOT / "installer" / "ftirt.nsi").read_text(encoding="utf-8")
+    assert '"$SMPROGRAMS\\ftirt\\ftirt guide for administrators.lnk" "$INSTDIR\\docs\\ADMIN_GUIDE.html"' in nsi
+
+
 def test_the_guides_link_repository_files_at_this_tag():
     sys.path.insert(0, str(ROOT / "installer"))
     import build_installer as B

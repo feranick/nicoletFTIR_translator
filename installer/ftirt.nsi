@@ -5,7 +5,7 @@
 ; administrator installs it in C:\Program Files\ftirt for every account; ftirt and ftirt-mcp on the machine's PATH
 ; (every account, SSH logins); the Start menu for every account (ftirt session: the bridge OMNIC's DDE needs, in a
 ; window, as dsxt's session, and on a facility PC labt's session window hosting it; ftirt PowerShell; the guides; the
-; admin page and Uninstall for administrators only); optionally the session at log-in (off by default, as dsxt's).
+; admin page, their guide and Uninstall for administrators only); optionally the session at log-in (off by default, as dsxt's).
 ; Each account keeps its own profile and results (~\ftirt, ~\ftirt_runs). Python does the rest
 ; (ftir_translator.winsetup): checks, precompiling, PATH, connect.txt. The Claude app runs on another computer and
 ; starts ftirt-mcp here over SSH. The session's port (8913, TCP) is opened for users' chats (an optional section), and
@@ -271,6 +271,8 @@ Section "Start menu for every account" SecMenu
   CreateShortcut "$SMPROGRAMS\ftirt\Connect from another computer (SSH).lnk" "$INSTDIR\connect.txt"
   CreateShortcut "$SMPROGRAMS\ftirt\ftirt admin page.lnk" "$INSTDIR\bin\ftirt.cmd" "admin" "$INSTDIR\python\python.exe" 0
   !insertmacro AdminsOnly "$SMPROGRAMS\ftirt\ftirt admin page.lnk"
+  CreateShortcut "$SMPROGRAMS\ftirt\ftirt guide for administrators.lnk" "$INSTDIR\docs\ADMIN_GUIDE.html"
+  !insertmacro AdminsOnly "$SMPROGRAMS\ftirt\ftirt guide for administrators.lnk"
   CreateShortcut "$SMPROGRAMS\ftirt\Uninstall ftirt.lnk" "$INSTDIR\uninstall.exe"
   !insertmacro AdminsOnly "$SMPROGRAMS\ftirt\Uninstall ftirt.lnk"
 SectionEnd
@@ -351,7 +353,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The ftirt commands, the session (the bridge in a window; on a facility PC, labt's session for users' chats), the admin page, the MCP server, a private Python with every package (numpy, mcp, labt, Tk), the guides and examples."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "ftirt and ftirt-mcp for every account, also over SSH (the Claude app's entry is then simply ftirt-mcp)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt view (the newest spectrum), ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, Uninstall."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMenu} "Every account: ftirt session, ftirt view (the newest spectrum), ftirt PowerShell, the guides, Connect from another computer. Administrators only: the admin page, their guide, Uninstall."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "ftirt session on the common desktop: every account that logs on to this PC sees it."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecLogin} "ftirt session starts minimized at every log-in, in the desktop where OMNIC runs. Off: start it from the Start menu when needed."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecFirewall} "A facility PC: the firewall lets users' chats reach ftirt session on TCP 8913 (every network: domain, private and public; this setup's Python only). Off: no one else can pair."

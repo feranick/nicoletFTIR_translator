@@ -125,6 +125,9 @@ jobs:
           if (-not (Test-Path "$env:PUBLIC\Desktop\ftirt session.lnk")) { throw "ftirt session is not on the common desktop" }
           if (Test-Path "$menu\ftirt bridge.lnk") { throw "the old 'ftirt bridge' shortcut is still there" }
           if (Test-Path "$env:ProgramData\ftirt\facility.json") { throw "the facility folder was made without being asked" }
+          if (-not (Test-Path "$env:ProgramData\ftirt\libraries")) { throw "shared libraries folder C:\ProgramData\ftirt\libraries missing" }
+          $libAcl = (icacls "$env:ProgramData\ftirt\libraries") -join "`n"
+          if ($libAcl -notmatch "BUILTIN\\Users:.*\(RX\)") { $libAcl; throw "shared libraries folder is not readable by Users" }
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
           if (-not ($mp -split ";" | Where-Object { $_ -ieq "$dir\bin" })) { throw "ftirt's bin is not on the machine PATH" }
           if (-not (Select-String -Path "$dir\connect.txt" -Pattern '"ftirt-mcp"' -Quiet)) { throw "connect.txt does not give ftirt-mcp" }
@@ -203,6 +206,7 @@ jobs:
           $mp = [Environment]::GetEnvironmentVariable("Path", "Machine")
           if ($mp -split ";" | Where-Object { $_ -ieq "$dir\bin" }) { $bad += "machine PATH entry left" }
           if (-not (Test-Path "$env:RUNNER_TEMP\ftirt_runs")) { $bad += "the results were removed" }
+          if (-not (Test-Path "$env:ProgramData\ftirt\libraries")) { $bad += "shared libraries folder was removed" }
           if ($bad) { throw ($bad -join "; ") }
           Write-Host "uninstall: everything removed, the results kept"
           exit 0

@@ -14,8 +14,8 @@ def test_the_mcp_server_starts_without_omnic_or_numpy():
     request's own process, and runs OMNIC.)"""
     code = ("import sys; import ftir_translator.mcp_server, ftir_translator.api, ftir_translator.session, "
             "ftir_translator.facility, ftir_translator.facility_session, ftir_translator.cli; "
-            "print(sorted(m for m in ('ftir_translator.instrument', 'ftir_translator.spa', 'numpy') "
-            "if m in sys.modules))")
+            "print(sorted(m for m in ('ftir_translator.instrument', 'ftir_translator.spa', "
+            "'ftir_translator.references', 'numpy', 'h5py') if m in sys.modules))")
     out = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True,  # UTF-8 both ends
                          encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr

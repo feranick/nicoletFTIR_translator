@@ -15,6 +15,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("FTIRT_FACILITY", str(tmp_path / "facility"))      # not made: single mode
     monkeypatch.delenv("FTIRT_PROFILE", raising=False)
     monkeypatch.delenv("FTIRT_ACCESS", raising=False)
+    monkeypatch.delenv("FTIRT_LIBRARIES", raising=False)
     from ftir_translator.facility import FAC
     FAC.clear_cache()
     return tmp_path

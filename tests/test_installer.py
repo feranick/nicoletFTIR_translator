@@ -128,3 +128,15 @@ def test_the_setups_firewall_lines_are_labts_commands():
     for cmd in tls.firewall_commands("ftirt session", 8913, progs)[:3]:
         assert cmd in un
 
+
+def test_the_installer_creates_the_shared_all_users_libraries_folder():
+    """Shared offline reference libraries live in C:\\ProgramData\\ftirt\\libraries: created by the installer with
+    Administrators/SYSTEM full control and Users read/execute, without creating facility.json, and kept on uninstall."""
+    nsi = (ROOT / "installer" / "ftirt.nsi").read_text(encoding="utf-8")
+    core = nsi[nsi.index('Section "ftirt (required)"'):nsi.index('Section "Add ftirt')]
+    assert 'CreateDirectory "$COMMONPROGRAMDATA\\ftirt\\libraries"' in core
+    assert '*S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX' in core
+    assert 'icacls "$COMMONPROGRAMDATA\\ftirt\\libraries\\*" /reset /T /C /Q' in core
+    un = nsi[nsi.index('Section "Uninstall"'):]
+    assert 'RMDir /r "$COMMONPROGRAMDATA' not in un
+

@@ -9,7 +9,7 @@ ftirt asks from any other session (an SSH login, a facility user's chat).
 ## The installer (recommended)
 
 `ftirt-setup-<version>.exe` installs ftirt **for every account on the PC**. An administrator runs it. It needs no
-network: it carries its own Python with every package (numpy, the MCP SDK, labt, Tk for labt's session window).
+network: it carries its own Python with every package (numpy, h5py, the MCP SDK, labt, Tk for labt's session window).
 
 1. **Get it** from the repository's *Releases* page (built for every version tag, see
    [Building the installer](#building-the-installer)) and copy it to the instrument PC.
@@ -135,6 +135,26 @@ also need the port open between the users' computers and the PC.
 The [administrator's guide](https://github.com/feranick/lab_translator/blob/main/lab_translator/guides/ADMIN_GUIDE.md) (*Start > ftirt > ftirt guide for administrators*) has the rest:
 the admin page, users' accounts and limits, the certificate (its end date and when to renew it, labt 2026.12.19.5),
 SSH.
+
+## Local reference libraries (optional)
+
+ftirt can search and match collected spectra offline against consolidated `.h5` FTIR libraries built by
+[ScienceScripts](https://github.com/feranick/ScienceScripts) (`rruff_ir_library.h5` for minerals, `openspecy_ftir.h5`
+for polymers and organics, or custom libraries in the same schema, including `--flat` peaks-only files). Libraries are
+not bundled in the installer.
+
+- **All users on Windows (recommended, single mode and facility PC alike):** place `.h5` files in
+  `C:\ProgramData\ftirt\libraries\`. The installer creates this folder with read access for every Windows account
+  (`Users: RX`) and write access for Administrators only, and keeps it across updates and uninstalls. **Copy** (rather
+  than move from a private Desktop/Downloads folder on `C:`) `.h5` files into `C:\ProgramData\ftirt\libraries\` so
+  they inherit all-users read permissions; if a file was moved there, reset its permissions from an elevated PowerShell
+  with `icacls "C:\ProgramData\ftirt\libraries\*" /reset /T`.
+- **Per-account / custom locations:** ftirt also checks `%USERPROFILE%\ftirt\libraries\` (`~/ftirt/libraries` on
+  macOS/Linux) for personal libraries (shared libraries of the same filename take precedence), or set `FTIRT_LIBRARIES`
+  to a specific `.h5` file, folder, or `;`-separated list.
+
+Verify with `ftirt refs`, and match a collected spectrum with `ftirt match <request> <study>` (or the MCP tools
+`references` and `match_spectrum`).
 
 ## Building the installer
 

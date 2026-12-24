@@ -190,20 +190,118 @@ def cancel(request: str, by: str = "chat") -> dict:
     return {"ok": True, "stop": R.cancel(f, by)}
 
 
-def get_file(request: str, path: str) -> dict:
-    """A file of a request's results, whole, as text: a plot page (.html, the plot_file a result names), a .csv or a
-    .json, at most labt's OUTPUT_MAX_BYTES (512 KB); only from that request's own folder, and on a facility PC only
-    this account's own request (labt 2026.12.17.3, as the template)."""
+def _owned_request(request: str):
+    """Request folder when it lives inside STORE.out_dir() and belongs to this account on a facility PC."""
     f = STORE.find(request)
     try:
         ours = f is not None and f.resolve().parent == STORE.out_dir().resolve()
     except OSError:
         ours = False
     if not ours:
-        return {"ok": False, "errors": [f"request {request!r} not found (jobs lists them)"]}
+        return None, {"ok": False, "errors": [f"request {request!r} not found (jobs lists them)"]}
     if config.facility_active() and str(R.request(f).get("user") or "").lower() != str(current_user() or "").lower():
-        return {"ok": False, "errors": [f"request {request} is another account's: only your own requests' files"]}
+        return None, {"ok": False, "errors": [f"request {request} is another account's: only your own requests' files"]}
+    return f, None
+
+
+def get_file(request: str, path: str) -> dict:
+    """A file of a request's results, whole, as text: a plot page (.html, the plot_file a result names), a .csv or a
+    .json, at most labt's OUTPUT_MAX_BYTES (512 KB); only from that request's own folder, and on a facility PC only
+    this account's own request (labt 2026.12.17.3, as the template)."""
+    f, err = _owned_request(request)
+    if err:
+        return err
     return R.read_output(f, path)
+
+
+def references(query: str | None = None, library: str | None = None, limit: int = 20) -> dict:
+    """Installed local ScienceScripts .h5 reference libraries, or a substring search across them (read only)."""
+    from . import references as REF
+    if query and str(query).strip():
+        return REF.search_references(str(query), library=library or None, limit=limit)
+    return REF.list_libraries()
+
+
+def match_spectrum(
+    request: str,
+    study: str,
+    libraries: list[str] | None = None,
+    peaks: list[float] | None = None,
+    range_cm1: list[float] | None = None,
+    tolerance_cm1: float = 12.0,
+    exclusive: bool = True,
+    mask_diamond: bool = True,
+    atr_correction: bool = False,
+    rank_by: str = "auto",
+    top_n: int = 10,
+    write_plot: bool = True,
+) -> dict:
+    """Match a collected request study's .spa spectrum against installed local .h5 reference libraries (read only)."""
+    f, err = _owned_request(request)
+    if err:
+        return err
+    res = R.result(f, study) or {}
+    spa_name = (res.get("files") or {}).get("spa")
+    if not spa_name:
+        return {"ok": False, "errors": [f"study {study!r} in request {request!r} has no .spa spectrum"]}
+    spa_path = f / spa_name
+    try:
+        inside = spa_path.resolve().parent == f.resolve() and spa_path.is_file()
+    except OSError:
+        inside = False
+    if not inside:
+        return {"ok": False, "errors": [f"spectrum file {spa_name!r} not found in request {request!r}"]}
+    from . import references as REF
+    req_id = R.request(f).get("id", f.name)
+    try:
+        out = REF.match_spa(
+            spa_path, name=study, libraries=libraries, peaks=peaks, range_cm1=range_cm1,
+            tolerance_cm1=tolerance_cm1, exclusive=exclusive, mask_diamond=mask_diamond,
+            atr_correction=atr_correction, rank_by=rank_by, top_n=top_n,
+            plot_path=(f / study / "match.html") if write_plot else None,
+            plot_rel=f"{study}/match.html" if write_plot else None,
+            plot_meta={"request": req_id, "study": study},
+        )
+    except (OSError, ValueError, RuntimeError) as ex:
+        return {"ok": False, "errors": [str(ex)]}
+    if out.get("ok"):
+        out["request"] = req_id
+        out["study"] = study
+        out["reporting"] = reporting.note(S.REFERENCES_REPORTING)
+    return out
+
+
+def match_file(
+    path,
+    libraries: list[str] | None = None,
+    peaks: list[float] | None = None,
+    range_cm1: list[float] | None = None,
+    tolerance_cm1: float = 12.0,
+    exclusive: bool = True,
+    mask_diamond: bool = True,
+    atr_correction: bool = False,
+    rank_by: str = "auto",
+    top_n: int = 10,
+    plot_out=None,
+) -> dict:
+    """Match a standalone .spa file on disk against installed local .h5 reference libraries (CLI helper)."""
+    from pathlib import Path
+    from . import references as REF
+    p = Path(path)
+    if not p.is_file():
+        return {"ok": False, "errors": [f"file not found: {p}"]}
+    try:
+        out = REF.match_spa(
+            p, libraries=libraries, peaks=peaks, range_cm1=range_cm1,
+            tolerance_cm1=tolerance_cm1, exclusive=exclusive, mask_diamond=mask_diamond,
+            atr_correction=atr_correction, rank_by=rank_by, top_n=top_n,
+            plot_path=Path(plot_out) if plot_out else None,
+        )
+    except (OSError, ValueError, RuntimeError) as ex:
+        return {"ok": False, "errors": [str(ex)]}
+    if out.get("ok"):
+        out["reporting"] = reporting.note(S.REFERENCES_REPORTING)
+    return out
 
 
 def jobs(n: int = 10) -> dict:

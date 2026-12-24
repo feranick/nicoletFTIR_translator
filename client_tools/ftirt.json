@@ -6,11 +6,9 @@
    "properties": {
     "kind": {
      "default": "",
-     "title": "Kind",
      "type": "string"
     }
    },
-   "title": "study_formatArguments",
    "type": "object"
   }
  },
@@ -21,7 +19,6 @@
    "properties": {
     "studies": {
      "additionalProperties": true,
-     "title": "Studies",
      "type": "object"
     },
     "order": {
@@ -36,14 +33,12 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Order"
+     "default": null
     }
    },
    "required": [
     "studies"
    ],
-   "title": "validate_studiesArguments",
    "type": "object"
   }
  },
@@ -52,7 +47,6 @@
   "description": "The instrument now, read only: whether it can be reached, its state, and the request that holds it.",
   "inputSchema": {
    "properties": {},
-   "title": "instrumentArguments",
    "type": "object"
   }
  },
@@ -63,7 +57,6 @@
    "properties": {
     "studies": {
      "additionalProperties": true,
-     "title": "Studies",
      "type": "object"
     },
     "order": {
@@ -78,19 +71,16 @@
        "type": "null"
       }
      ],
-     "default": null,
-     "title": "Order"
+     "default": null
     },
     "wait_s": {
      "default": 40,
-     "title": "Wait S",
      "type": "number"
     }
    },
    "required": [
     "studies"
    ],
-   "title": "run_studiesArguments",
    "type": "object"
   }
  },
@@ -100,19 +90,16 @@
   "inputSchema": {
    "properties": {
     "request": {
-     "title": "Request",
      "type": "string"
     },
     "wait_s": {
      "default": 40,
-     "title": "Wait S",
      "type": "number"
     }
    },
    "required": [
     "request"
    ],
-   "title": "study_statusArguments",
    "type": "object"
   }
  },
@@ -122,16 +109,13 @@
   "inputSchema": {
    "properties": {
     "request": {
-     "title": "Request",
      "type": "string"
     },
     "answer": {
-     "title": "Answer",
      "type": "string"
     },
     "question_id": {
      "default": "",
-     "title": "Question Id",
      "type": "string"
     }
    },
@@ -139,7 +123,6 @@
     "request",
     "answer"
    ],
-   "title": "confirmArguments",
    "type": "object"
   }
  },
@@ -149,14 +132,12 @@
   "inputSchema": {
    "properties": {
     "request": {
-     "title": "Request",
      "type": "string"
     }
    },
    "required": [
     "request"
    ],
-   "title": "cancelArguments",
    "type": "object"
   }
  },
@@ -166,11 +147,9 @@
   "inputSchema": {
    "properties": {
     "request": {
-     "title": "Request",
      "type": "string"
     },
     "path": {
-     "title": "Path",
      "type": "string"
     }
    },
@@ -178,7 +157,6 @@
     "request",
     "path"
    ],
-   "title": "get_fileArguments",
    "type": "object"
   }
  },
@@ -187,7 +165,116 @@
   "description": "Recent requests (state, who, studies) and who holds the instrument.",
   "inputSchema": {
    "properties": {},
-   "title": "jobsArguments",
+   "type": "object"
+  }
+ },
+ {
+  "name": "references",
+  "description": "List installed local ScienceScripts .h5 FTIR reference libraries (when query is empty), or search them by\ncompound/mineral name, ID, formula, or collection. Read only, offline.",
+  "inputSchema": {
+   "properties": {
+    "query": {
+     "default": "",
+     "type": "string"
+    },
+    "library": {
+     "default": "",
+     "type": "string"
+    },
+    "limit": {
+     "default": 20,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "name": "match_spectrum",
+  "description": "Match a collected study's .spa spectrum against installed local .h5 reference libraries (peak F1 + full-curve\nHQI) and write an interactive overlay match.html (`match_plot_file`, served by get_file). Read only, offline;\ncandidates are similarity scores against installed libraries only, not confirmed identifications.",
+  "inputSchema": {
+   "properties": {
+    "request": {
+     "type": "string"
+    },
+    "study": {
+     "type": "string"
+    },
+    "libraries": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "peaks": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "range_cm1": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "number"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "tolerance_cm1": {
+     "default": 12.0,
+     "type": "number"
+    },
+    "exclusive": {
+     "default": true,
+     "type": "boolean"
+    },
+    "mask_diamond": {
+     "default": true,
+     "type": "boolean"
+    },
+    "atr_correction": {
+     "default": false,
+     "type": "boolean"
+    },
+    "rank_by": {
+     "default": "auto",
+     "type": "string"
+    },
+    "top_n": {
+     "default": 10,
+     "type": "integer"
+    },
+    "write_plot": {
+     "default": true,
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "request",
+    "study"
+   ],
    "type": "object"
   }
  }

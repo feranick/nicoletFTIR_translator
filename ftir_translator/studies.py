@@ -32,6 +32,10 @@ CUT_IN_CHAT = "series"
 # linked values of their own accord despite the instructions; the note travels with the values).
 REPORTING = ("ftirt's own judgements (`verdict`, `warnings`, `unreliable_because`, `background_check`) are its text: "
              "quote them, and add none of your own about OMNIC, the bench or the sample.")
+REFERENCES_REPORTING = ("Reference library scores (`hqi`, `hqi_deriv`, `peak_f1`, `recall`, `precision`) are "
+                        "similarity metrics against the installed local libraries only, not a confirmed material "
+                        "identification: report candidate scores, `libraries_searched` coverage, and unexplained bands "
+                        "as returned, and do not claim a match beyond those numbers.")
 FORMATS = ("absorbance", "transmittance")
 KEYS = {"background": ("kind", "scans", "resolution", "title"),
         "spectrum": ("kind", "scans", "resolution", "title", "format"),

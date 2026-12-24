@@ -238,6 +238,13 @@ Section "ftirt (required)" SecCore
   File /r "${STAGEFILES}"
   Call RemoveMarker
   RMDir /r "$INSTDIR\.old"                         ; what is still held stays until the next installation
+  ; Shared all-users folder for offline ScienceScripts .h5 reference libraries: readable by every account,
+  ; writable by Administrators/SYSTEM only; kept on upgrade and uninstall (does not create facility.json).
+  CreateDirectory "$COMMONPROGRAMDATA\ftirt\libraries"
+  nsExec::Exec 'icacls "$COMMONPROGRAMDATA\ftirt\libraries" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F *S-1-5-32-545:(OI)(CI)RX'
+  Pop $0
+  nsExec::Exec 'icacls "$COMMONPROGRAMDATA\ftirt\libraries\*" /reset /T /C /Q'
+  Pop $0
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKLM "Software\ftirt" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "Software\ftirt" "Version" "${VERSION}"
@@ -407,5 +414,5 @@ Section "Uninstall"
   Pop $0
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name=all dir=in program="$INSTDIR\python\python.exe"'
   Pop $0
-  DetailPrint "Kept: every account's profile and results (~\ftirt, ~\ftirt_runs), and the facility folder (C:\ProgramData\ftirt) if there is one."
+  DetailPrint "Kept: every account's profile and results (~\ftirt, ~\ftirt_runs), shared libraries and any facility data (C:\ProgramData\ftirt)."
 SectionEnd

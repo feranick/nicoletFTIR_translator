@@ -8,6 +8,8 @@
   ftirt confirm ID yes|no [--question Q]   the go-ahead, answered at the PC
   ftirt cancel ID                          STOP
   ftirt jobs                               recent requests, who holds the instrument
+  ftirt refs [--query Q] [--library L]     list or search installed local .h5 reference libraries
+  ftirt match ID STUDY | FILE.spa          match a spectrum against local .h5 reference libraries
   ftirt profile show | set KEY VALUE       the machine profile (a person's: limits, the go-ahead)
   ftirt session [--minimized]              the bridge to OMNIC in a window, in OMNIC's desktop session (the
                                            request, STOP, End session); a facility PC: labt's session window
@@ -161,6 +163,23 @@ def main(argv=None) -> int:
     p.add_argument("--question", help="the question's id (study-status shows it)")
     p = sub.add_parser("cancel")
     p.add_argument("request")
+    p = sub.add_parser("refs", help="list or search installed local .h5 reference libraries")
+    p.add_argument("--query", default="", help="substring search over name, ID, formula, collection")
+    p.add_argument("--library", default="", help="filter to a library filename or source")
+    p.add_argument("--limit", type=int, default=20)
+    p = sub.add_parser("match", help="match a collected request study or .spa file against local .h5 libraries")
+    p.add_argument("target", help="request id (with STUDY) or path to a .spa file")
+    p.add_argument("study", nargs="?", help="study name within the request")
+    p.add_argument("--library", dest="libraries", action="append", help="library filename/source filter (repeatable)")
+    p.add_argument("--peaks", type=float, nargs="+", help="explicit peak positions (cm-1) instead of auto-detection")
+    p.add_argument("--range", dest="range_cm1", type=float, nargs=2, metavar=("LO", "HI"), help="wavenumber window")
+    p.add_argument("--tol", type=float, default=12.0, help="peak match tolerance in cm-1 (default 12)")
+    p.add_argument("--no-exclusive", action="store_true", help="rank peak matching by recall instead of exclusive F1")
+    p.add_argument("--no-diamond-mask", action="store_true", help="include 1900-2300 cm-1 diamond ATR band")
+    p.add_argument("--atr", action="store_true", help="apply simple 1/nu ATR intensity correction for HQI")
+    p.add_argument("--rank", default="auto", choices=["auto", "hqi", "peak_f1", "recall"])
+    p.add_argument("--top", type=int, default=10)
+    p.add_argument("--no-plot", action="store_true", help="do not write an overlay match.html")
     p = sub.add_parser("profile")
     p.add_argument("action", nargs="?", default="show", choices=["show", "set"])
     p.add_argument("key", nargs="?")
@@ -230,6 +249,19 @@ def main(argv=None) -> int:
             return _out(api.confirm(a.request, a.answer, a.question, by="cli"))
         if a.cmd == "cancel":
             return _out(api.cancel(a.request, by="the command line"))
+        if a.cmd == "refs":
+            return _out(api.references(query=a.query or None, library=a.library or None, limit=a.limit))
+        if a.cmd == "match":
+            kw = dict(libraries=a.libraries, peaks=a.peaks, range_cm1=a.range_cm1, tolerance_cm1=a.tol,
+                      exclusive=not a.no_exclusive, mask_diamond=not a.no_diamond_mask,
+                      atr_correction=a.atr, rank_by=a.rank, top_n=a.top)
+            if a.study:
+                return _out(api.match_spectrum(a.target, a.study, write_plot=not a.no_plot, **kw))
+            p = Path(a.target)
+            if p.is_file():
+                plot_out = None if a.no_plot else p.with_name(f"{p.stem}_match.html")
+                return _out(api.match_file(p, plot_out=plot_out, **kw))
+            return _out({"ok": False, "errors": ["ftirt match REQUEST STUDY, or ftirt match FILE.spa"]})
     except (OSError, ValueError) as ex:
         return _out({"ok": False, "errors": [f"{type(ex).__name__}: {ex}"]})
     return 2

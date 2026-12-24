@@ -33,6 +33,7 @@ pytest -q tests                     # on the simulated instrument
 | a chat on the instrument PC or over SSH | `ftirt-mcp` (stdio) |
 | the bridge, at the PC | `ftirt session` (a window; on a facility PC labt's, where a user's chat pairs) |
 | a facility user's chat | `ftirt session` at the PC, then labt-client pairs (labt's USER_GUIDE) |
+| local reference libraries | copy ScienceScripts `.h5` files (e.g. `rruff_ir_library.h5`, `openspecy_ftir.h5`) into `C:\ProgramData\ftirt\libraries` (all users on Windows, created by the installer) or `~/ftirt/libraries` (or set `FTIRT_LIBRARIES`); `ftirt refs` / `ftirt match` |
 | the command line | `ftirt --help` |
 | the simulator | `FTIRT_MODE=sim` |
 

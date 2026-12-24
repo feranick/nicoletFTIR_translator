@@ -49,7 +49,7 @@ EXTRAS = "mcp"
 # on macOS or Linux would leave them out
 WINDOWS_ONLY = ["pywin32>=306", "colorama"]
 DOCS = ["README.md", "INSTALL.md"]
-SLIM = ("numpy",)                                         # its test suite: never imported
+SLIM = ("numpy", "h5py")                                  # their test suites: never imported
 
 CSS = """body{font-family:Segoe UI,system-ui,sans-serif;max-width:1000px;margin:2em auto;padding:0 1em;line-height:1.5;
 color:#1d1d1f}code,pre{font-family:Consolas,monospace;background:#f3f3f3}pre{padding:.8em;overflow-x:auto}

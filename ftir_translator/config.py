@@ -10,6 +10,7 @@
 | FTIRT_ACCESS | `user`: this process is a facility user whatever its account (an admin's test entry; labt reads it) | unset |
 | FTIRT_SIM_SPEED | how much faster than OMNIC the simulator collects | 10 |
 | FTIRT_BRIDGE | `off`: talk DDE to OMNIC directly (only in OMNIC's desktop session; debugging), not through the bridge | on |
+| FTIRT_LIBRARIES | path(s) to local ScienceScripts .h5 reference libraries or folders (`os.pathsep`-separated) | %ProgramData%\\ftirt\\libraries (all users on Windows) and $HOME/libraries |
 """
 from __future__ import annotations
 
@@ -122,7 +123,33 @@ def lock_path() -> Path:
     return home() / name
 
 
+def shared_library_dir() -> Path | None:
+    """Machine-wide reference-library folder accessible to every account (%ProgramData%\\ftirt\\libraries on Windows,
+    or $FTIRT_FACILITY/libraries when set), whether or not facility mode (`ftirt admin init`) is active."""
+    f = facility_dir()
+    return (f / "libraries") if f else None
+
+
+def library_paths() -> list[Path]:
+    """Folders or .h5 files searched for offline ScienceScripts FTIR reference libraries.
+
+    Checks FTIRT_LIBRARIES when set; otherwise checks the shared all-users folder (%ProgramData%\\ftirt\\libraries on
+    Windows, or $FTIRT_FACILITY/libraries) first, followed by this account's $HOME/libraries."""
+    v = os.environ.get("FTIRT_LIBRARIES", "").strip()
+    if v:
+        return [Path(p.strip()).expanduser() for p in v.split(os.pathsep) if p.strip()]
+    out: list[Path] = []
+    shared = shared_library_dir()
+    if shared is not None:
+        out.append(shared)
+    personal = home() / "libraries"
+    if not out or personal != out[0]:
+        out.append(personal)
+    return out
+
+
 def settings() -> dict:
     return {"FTIRT_MODE": mode(), "FTIRT_HOME": str(home()), "FTIRT_OUT": str(out_dir()),
             "FTIRT_PROFILE": str(profile_path()),
-            "FTIRT_FACILITY": str(facility_dir()) if facility_dir() else None, "facility": facility_active()}
+            "FTIRT_FACILITY": str(facility_dir()) if facility_dir() else None, "facility": facility_active(),
+            "FTIRT_LIBRARIES": os.pathsep.join(str(p) for p in library_paths())}

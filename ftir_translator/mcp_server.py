@@ -1,6 +1,7 @@
 """mcp_server.py: the MCP server: lets LLM-based tools run the FTIR's studies.
 
-Tools: study_format, validate_studies, instrument, run_studies, study_status, confirm, cancel, jobs.
+Tools: study_format, validate_studies, instrument, run_studies, study_status, confirm, cancel, jobs, get_file,
+references, match_spectrum.
 
 Run:  ftirt-mcp            (stdio: what a chat app starts, also over SSH)
       ftirt-mcp --http 8780 [--host 127.0.0.1]
@@ -69,7 +70,13 @@ and the newest background's interferogram against OMNIC's acceptable range: repo
 warning). alignment is OMNIC's AutoTune (about 4 minutes, after a go-ahead: nothing on the crystal); report its stages
 and that the next background shows the signal after it. A STOPPED alignment may leave the bench out of alignment:
 say so; collections are then refused until a full alignment has run. bench sets gain and/or velocity, read back; say that the settings stay until
-OMNIC is restarted. Laser verification is not available through ftirt."""
+OMNIC is restarted. Laser verification is not available through ftirt.
+
+Reference libraries (read only, offline): `references` lists or searches installed local ScienceScripts `.h5` libraries
+(e.g. RRUFF IR minerals, Open Specy FT-IR polymers/organics); `match_spectrum(request, study)` compares a collected
+`.spa` against them (peak F1 and full-curve HQI, masking the diamond ATR band 1900-2300 cm-1 by default) and writes an
+overlay `match_plot_file` served by `get_file`. Candidates are similarity scores against the installed libraries only,
+never a confirmed material identification: always report `libraries_searched`, scores and unexplained bands as returned."""
 
 try:  # serverInfo.version: ftirt's own (labt 2026.12.18.1's template, duettat: it was "")
     server = _Server("ftirt", instructions=INSTRUCTIONS, version=__version__)
@@ -77,7 +84,7 @@ except TypeError:  # SDK 1.x: FastMCP takes no version; its low-level server doe
     server = _Server("ftirt", instructions=INSTRUCTIONS)
     server._mcp_server.version = __version__
 USER_TOOLS = ("study_format", "validate_studies", "instrument", "run_studies", "study_status", "confirm", "cancel",
-              "jobs", "get_file")       # what a facility user's session serves (labt.sessions.MCPTools)
+              "jobs", "get_file", "references", "match_spectrum")       # what a facility user's session serves (labt.sessions.MCPTools)
 
 
 def _errors_said(fn):
@@ -177,6 +184,38 @@ def get_file(request: str, path: str) -> dict:
 def jobs() -> dict:
     """Recent requests (state, who, studies) and who holds the instrument."""
     return api.jobs()
+
+
+@tool
+def references(query: str = "", library: str = "", limit: int = 20) -> dict:
+    """List installed local ScienceScripts .h5 FTIR reference libraries (when query is empty), or search them by
+    compound/mineral name, ID, formula, or collection. Read only, offline."""
+    return api.references(query=query or None, library=library or None, limit=limit)
+
+
+@tool
+def match_spectrum(
+    request: str,
+    study: str,
+    libraries: list[str] | None = None,
+    peaks: list[float] | None = None,
+    range_cm1: list[float] | None = None,
+    tolerance_cm1: float = 12.0,
+    exclusive: bool = True,
+    mask_diamond: bool = True,
+    atr_correction: bool = False,
+    rank_by: str = "auto",
+    top_n: int = 10,
+    write_plot: bool = True,
+) -> dict:
+    """Match a collected study's .spa spectrum against installed local .h5 reference libraries (peak F1 + full-curve
+    HQI) and write an interactive overlay match.html (`match_plot_file`, served by get_file). Read only, offline;
+    candidates are similarity scores against installed libraries only, not confirmed identifications."""
+    return _compacted(api.match_spectrum(
+        request, study, libraries=libraries, peaks=peaks, range_cm1=range_cm1,
+        tolerance_cm1=tolerance_cm1, exclusive=exclusive, mask_diamond=mask_diamond,
+        atr_correction=atr_correction, rank_by=rank_by, top_n=top_n, write_plot=write_plot,
+    ))
 
 
 def main(argv=None) -> None:

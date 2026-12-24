@@ -28,7 +28,7 @@ from pathlib import Path
 
 from lab_translator import winsetup as W
 
-MODULES = ["lab_translator", "ftir_translator", "mcp", "numpy", "cryptography", "segno", "psutil"]
+MODULES = ["lab_translator", "ftir_translator", "mcp", "numpy", "h5py", "cryptography", "segno", "psutil"]
 
 
 def check(log: W.Log | None = None) -> bool:
@@ -91,8 +91,8 @@ def install(python: Path, bindir: Path, on_path: bool, compile_: bool, log: W.Lo
 
 def uninstall(bindir: Path, log: W.Log) -> int:
     W.remove_from_path(bindir, machine=True, log=log)
-    log("kept: each account's profile and results (~\\ftirt, ~\\ftirt_runs) and the facility folder; remove the "
-        "'ftirt' entry from the Claude app on the other computer yourself")
+    log("kept: each account's profile and results (~\\ftirt, ~\\ftirt_runs), shared libraries and any facility data "
+        "(C:\\ProgramData\\ftirt); remove the 'ftirt' entry from the Claude app on the other computer yourself")
     return 2 if log.warnings else 0
 
 

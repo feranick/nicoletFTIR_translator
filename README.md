@@ -37,6 +37,25 @@ pytest -q tests                     # on the simulated instrument
 | the command line | `ftirt --help` |
 | the simulator | `FTIRT_MODE=sim` |
 
+## Reference libraries and spectral matching
+
+When local [ScienceScripts](https://github.com/feranick/ScienceScripts) `.h5` libraries (such as `rruff_ir_library.h5`
+for minerals and `openspecy_ftir.h5` for polymers and organics) are placed in `C:\ProgramData\ftirt\libraries\`
+(Windows, all accounts) or `~/ftirt/libraries`, a chat can search and match collected spectra offline — just ask in
+plain words:
+
+- *"What FTIR reference libraries are installed?"* (lists libraries via `references`)
+- *"Search the FTIR libraries for polyethylene terephthalate."* (searches metadata via `references`)
+- *"Match that spectrum against the FTIR reference libraries and show me the overlay plot."* (runs `match_spectrum` and
+  displays `<study>/match.html` via `get_file`)
+- *"Check recent FTIR jobs and match the sample spectrum from the latest run."*
+
+Optional tweaks you can mention in the prompt: **ATR correction** (`"with ATR correction enabled"`, helpful when
+comparing iD7 diamond ATR spectra against transmission libraries such as RRUFF), **one library only** (`"only
+OpenSpecy"` / `"only RRUFF"`), **a wavenumber window** (`"between 800 and 1800 cm⁻¹"`), **peak-F1 ranking** (`"rank by
+peak F1 instead of HQI"`), **manual peak positions**, or **keeping the 1900–2300 cm⁻¹ diamond band unmasked**. Scores
+reflect similarity against the installed libraries only, not confirmed material identifications.
+
 ## Documents
 
 `INSTALL.md` (the installer, SSH, a facility PC), `TESTING.md` (the tests at the instrument), `GUIDE.md` (how to

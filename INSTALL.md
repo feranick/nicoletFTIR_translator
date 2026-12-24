@@ -153,8 +153,18 @@ not bundled in the installer.
   macOS/Linux) for personal libraries (shared libraries of the same filename take precedence), or set `FTIRT_LIBRARIES`
   to a specific `.h5` file, folder, or `;`-separated list.
 
-Verify with `ftirt refs`, and match a collected spectrum with `ftirt match <request> <study>` (or the MCP tools
-`references` and `match_spectrum`).
+Verify from the command line with `ftirt refs`, and match a collected spectrum with `ftirt match <request> <study>`.
+
+**In a chat** (once connected to `ftirt` 2026.12.24.1 or later; start a new chat after upgrading), ask in plain words:
+
+- *"What FTIR reference libraries are installed?"* or *"Search the FTIR libraries for polystyrene."* (`references`)
+- *"Match that spectrum against the FTIR reference libraries and show me the overlay plot."* (`match_spectrum` +
+  `get_file` for `match.html`)
+- *"Match it with ATR correction enabled"* (useful against transmission libraries like RRUFF), *"match only against
+  OpenSpecy"*, *"match only between 800 and 1800 cm⁻¹"*, *"rank by peak F1 instead of HQI"*, or *"match without masking
+  the diamond band"*.
+
+Candidates are similarity scores against the installed libraries only, never a confirmed material identification.
 
 ## Building the installer
 
